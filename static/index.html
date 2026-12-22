@@ -1,327 +1,315 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Valorizador Inspiratoria</title>
+  <title>Valorizador Inspiratoria — CPQ</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
   <header class="topbar no-print">
-    <div class="topbar-brand">Valorizador Inspiratoria <span class="badge">CPQ 2027</span></div>
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>Valorizador Inspiratoria</span>
+      </div>
+      <select id="budget-select" title="Seleccionar presupuesto" style="min-width:230px;"></select>
+      <span id="save-status" class="status-pill"><span class="status-dot"></span><span>Guardado</span></span>
+    </div>
     <div class="topbar-actions">
-      <select id="budget-select" title="Presupuestos guardados"></select>
+      <div class="segmented" id="currency-toggle" title="Moneda protagonista">
+        <button data-curr="uf" class="active">UF</button>
+        <button data-curr="clp">CLP</button>
+        <button data-curr="usd">USD</button>
+      </div>
+      <button class="btn btn-icon" id="btn-theme" title="Cambiar tema Claro/Oscuro">🌓</button>
       <button class="btn btn-primary" id="btn-save">Guardar</button>
-      <button class="btn" id="btn-save-new">Guardar Nuevo</button>
+      <button class="btn" id="btn-save-new">Nuevo</button>
       <button class="btn" id="btn-duplicate">Duplicar</button>
       <button class="btn btn-danger" id="btn-delete">Eliminar</button>
       <button class="btn" id="btn-catalogs">Catálogos</button>
-      <button class="btn btn-accent" id="btn-csv">CSV</button>
-      <button class="btn" id="btn-print">Imprimir / PDF</button>
+      <button class="btn" id="btn-csv">CSV</button>
+      <button class="btn" id="btn-print">Propuesta PDF</button>
     </div>
   </header>
 
   <main class="layout">
     <section class="card">
-      <div class="steps-nav no-print" id="steps-nav">
-        <button class="step-btn active" data-step="1">1. Parámetros</button>
-        <button class="step-btn" data-step="2">2. Comisiones</button>
-        <button class="step-btn" data-step="3">3. Facilitadores</button>
-        <button class="step-btn" data-step="4">4. Audiovisual</button>
-        <button class="step-btn" data-step="5">5. Materiales e Informes</button>
-        <button class="step-btn" data-step="6">6. Viajes y Catering</button>
-        <button class="step-btn" data-step="7">7. Costos Fijos</button>
-      </div>
+      <nav class="stepper no-print" id="steps-nav">
+        <button class="step-btn active" data-step="1">1. Parámetros y Estrategia</button>
+        <button class="step-btn" data-step="2">2. Facilitadores <span class="step-badge" id="badge-fac">0</span></button>
+        <button class="step-btn" data-step="3">3. Audiovisual <span class="step-badge" id="badge-av">0</span></button>
+        <button class="step-btn" data-step="4">4. Materiales <span class="step-badge" id="badge-mat">0</span></button>
+        <button class="step-btn" data-step="5">5. Informes <span class="step-badge" id="badge-rep">0</span></button>
+        <button class="step-btn" data-step="6">6. Viajes y Catering <span class="step-badge" id="badge-trv">0</span></button>
+        <button class="step-btn" data-step="7">7. Estructura y Resumen</button>
+      </nav>
 
-      <!-- STEP 1: Parámetros y Monedas -->
+      <!-- STEP 1: Parámetros y Estrategia -->
       <div class="step-panel active" data-step="1">
-        <h3>1. Parámetros Generales y Monedas</h3>
+        <h3 style="margin-top:0;">1. Parámetros Generales y Estrategia Comercial</h3>
+        <div class="grid-2">
+          <div class="field"><label>Nombre del Proyecto</label><input type="text" id="p-name" /></div>
+          <div class="field"><label>Cliente</label><input type="text" id="p-client" /></div>
+        </div>
+
         <div class="grid-2">
           <div class="field">
-            <label>Nombre del Proyecto</label>
-            <input type="text" id="p-name" />
-          </div>
-          <div class="field">
-            <label>Cliente</label>
-            <input type="text" id="p-client" />
-          </div>
-        </div>
-        <div class="grid-4">
-          <div class="field">
             <label>Participantes</label>
-            <input type="number" id="p-participants" min="1" />
+            <div class="slider-row">
+              <input type="range" id="p-participants-range" min="1" max="200" step="1" />
+              <input type="number" id="p-participants" min="1" />
+            </div>
           </div>
           <div class="field">
-            <label>Meses</label>
-            <input type="number" id="p-months" min="1" step="0.5" />
+            <label>Duración (Meses)</label>
+            <div class="slider-row">
+              <input type="range" id="p-months-range" min="1" max="24" step="0.5" />
+              <input type="number" id="p-months" min="1" step="0.5" />
+            </div>
           </div>
           <div class="field">
-            <label>Mark-up (ej: 0.61)</label>
-            <input type="number" id="p-markup" step="0.01" />
+            <label>Mark-up (factor, ej: 0.61 = 61%)</label>
+            <div class="slider-row">
+              <input type="range" id="p-markup-range" min="0" max="1.5" step="0.01" />
+              <input type="number" id="p-markup" step="0.01" />
+            </div>
           </div>
           <div class="field">
-            <label>Reserva s/ Variables (ej: 0.10)</label>
-            <input type="number" id="p-reserve" step="0.01" />
+            <label>Reserva sobre Variables (ej: 0.10 = 10%)</label>
+            <div class="slider-row">
+              <input type="range" id="p-reserve-range" min="0" max="0.30" step="0.01" />
+              <input type="number" id="p-reserve" step="0.01" />
+            </div>
           </div>
         </div>
+
         <div class="grid-4">
-          <div class="field">
-            <label>Hitos de Pago</label>
-            <input type="number" id="p-milestones" min="1" />
+          <div class="field"><label>Hitos de Pago</label><input type="number" id="p-milestones" min="1" /></div>
+          <div class="field"><label>Tasa UF (CLP)</label><input type="number" id="r-uf" step="0.01" class="mono" /></div>
+          <div class="field"><label>Tasa USD (CLP)</label><input type="number" id="r-usd" step="0.01" class="mono" /></div>
+          <div class="field"><label>Tasa COP</label><input type="number" id="r-cop" step="0.0001" class="mono" /></div>
+        </div>
+
+        <h4 style="margin:14px 0 8px;">Tipo de Cliente (Venta 1)</h4>
+        <div class="option-cards" id="sale1-cards">
+          <div class="option-card" data-sale1="nuevo" data-rate="0.07">
+            <div class="option-card-title">Cliente Nuevo</div>
+            <div class="option-card-sub">Comisión 7.0%</div>
           </div>
-          <div class="field">
-            <label>Tasa UF (CLP)</label>
-            <input type="number" id="r-uf" step="0.01" />
+          <div class="option-card" data-sale1="antiguo" data-rate="0.05">
+            <div class="option-card-title">Antiguo Proy. Nuevo</div>
+            <div class="option-card-sub">Comisión 5.0%</div>
           </div>
-          <div class="field">
-            <label>Tasa USD (CLP)</label>
-            <input type="number" id="r-usd" step="0.01" />
+          <div class="option-card" data-sale1="renovacion" data-rate="0.035">
+            <div class="option-card-title">Renovación</div>
+            <div class="option-card-sub">Comisión 3.5%</div>
           </div>
-          <div class="field">
-            <label>Tasa COP</label>
-            <input type="number" id="r-cop" step="0.0001" />
+        </div>
+
+        <h4 style="margin:14px 0 8px;">Tipo de Proyecto (Operación)</h4>
+        <div class="option-cards" id="projtype-cards">
+          <div class="option-card" data-ptype="educativo">
+            <div class="option-card-title">Proyecto Educativo</div>
+            <div class="option-card-sub">Coord 3% · Finanzas 3% · DG 1.5%</div>
           </div>
+          <div class="option-card" data-ptype="oneshot">
+            <div class="option-card-title">One-shot</div>
+            <div class="option-card-sub">Coord 2% · Finanzas 0% · DG 0%</div>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="field"><label>Venta 1 (%)</label><input type="number" id="c-sale1-rate" step="0.0001" class="mono" /></div>
+          <div class="field"><label>Venta 2 (%)</label><input type="number" id="c-sale2-rate" step="0.0001" class="mono" /></div>
+          <div class="field"><label>Jefe Proyecto (%)</label><input type="number" id="c-jp" step="0.0001" class="mono" /></div>
+          <div class="field"><label>Coordinación (%)</label><input type="number" id="c-coord" step="0.0001" class="mono" /></div>
+          <div class="field"><label>Finanzas (%)</label><input type="number" id="c-fin" step="0.0001" class="mono" /></div>
+          <div class="field"><label>Comunicaciones (%)</label><input type="number" id="c-com" step="0.000001" class="mono" /></div>
+          <div class="field"><label>Diseño Gráfico (%)</label><input type="number" id="c-dg" step="0.0001" class="mono" /></div>
         </div>
       </div>
 
-      <!-- STEP 2: Comisiones -->
+      <!-- STEP 2: Facilitadores -->
       <div class="step-panel" data-step="2">
-        <h3>2. Reglas de Comisiones (sobre Precio Neto)</h3>
-        <div class="grid-3">
-          <div class="field">
-            <label>Venta 1 (Tipo)</label>
-            <select id="c-sale1-type">
-              <option value="nuevo">Cliente nuevo (7%)</option>
-              <option value="antiguo">Antiguo proy. nuevo (5%)</option>
-              <option value="renovacion">Renovación (3.5%)</option>
-              <option value="custom">Personalizado</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Venta 1 (%)</label>
-            <input type="number" id="c-sale1-rate" step="0.0001" />
-          </div>
-          <div class="field">
-            <label>Venta 2 (%)</label>
-            <input type="number" id="c-sale2-rate" step="0.0001" />
-          </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0;">2. Facilitadores (UF brutas)</h3>
+          <button class="btn no-print" id="btn-add-fac-free">+ Ítem Libre</button>
         </div>
-        <div class="grid-3">
-          <div class="field">
-            <label>Tipo de Proyecto</label>
-            <select id="c-project-type">
-              <option value="educativo">Proyecto Educativo</option>
-              <option value="oneshot">One-shot</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Jefe Proyecto (%)</label>
-            <input type="number" id="c-jp" step="0.0001" />
-          </div>
-          <div class="field">
-            <label>Coordinación (%)</label>
-            <input type="number" id="c-coord" step="0.0001" />
-          </div>
+        <div class="quick-bar no-print">
+          <input type="text" id="fac-search" placeholder="Buscar facilitador (ej: FAC01, Relatoría, Coaching, Charla)..." style="width:100%;" />
+          <div class="quick-pills" id="fac-pills"></div>
         </div>
-        <div class="grid-3">
-          <div class="field">
-            <label>Finanzas (%)</label>
-            <input type="number" id="c-fin" step="0.0001" />
-          </div>
-          <div class="field">
-            <label>Comunicaciones (%)</label>
-            <input type="number" id="c-com" step="0.000001" />
-          </div>
-          <div class="field">
-            <label>Diseño Gráfico (%)</label>
-            <input type="number" id="c-dg" step="0.0001" />
-          </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Código</th><th>Descripción</th><th>UF Unit.</th><th>Cant.</th><th>Impuesto</th><th>Subtotal UF</th><th class="no-print"></th></tr></thead>
+            <tbody id="fac-tbody"></tbody>
+          </table>
         </div>
-        <div id="comm-breakdown" class="card" style="background:#f8fafc; margin-top:10px;"></div>
       </div>
 
-      <!-- STEP 3: Facilitadores -->
+      <!-- STEP 3: Audiovisual -->
       <div class="step-panel" data-step="3">
-        <h3>3. Facilitadores (UF brutas por etapa/célula)</h3>
-        <div class="grid-2 no-print">
-          <div class="field">
-            <label>Agregar desde catálogo FAC01-FAC33</label>
-            <div style="display:flex; gap:6px;">
-              <select id="fac-catalog-select"></select>
-              <button class="btn btn-primary" id="btn-add-fac">Agregar</button>
-            </div>
-          </div>
-          <div class="field">
-            <label>Ítem libre (ej: Inspiratoria Studio)</label>
-            <button class="btn" id="btn-add-fac-free">+ Agregar Ítem Libre</button>
-          </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0;">3. Configurador Audiovisual (CLP)</h3>
+          <button class="btn no-print" id="btn-add-av-free">+ Ítem Libre</button>
         </div>
-        <table>
-          <thead>
-            <tr><th>Código</th><th>Descripción</th><th>UF Unit.</th><th>Cant.</th><th>Impuesto</th><th>Subtotal UF</th><th class="no-print"></th></tr>
-          </thead>
-          <tbody id="fac-tbody"></tbody>
-        </table>
-      </div>
-
-      <!-- STEP 4: Audiovisual -->
-      <div class="step-panel" data-step="4">
-        <h3>4. Audiovisual (CLP)</h3>
-        <div class="card no-print" style="background:#f8fafc; margin-bottom:12px;">
-          <strong>Selector Guiado AV01-AV52</strong>
-          <div class="grid-4" style="margin-top:8px;">
-            <div class="field"><label>Videos</label><select id="av-f-videos"><option value="">Todos</option><option value="<=6">&lt;=6</option><option value=">6">&gt;6</option><option value="<=5">&lt;=5</option><option value=">5">&gt;5</option><option value="estudio">Estudio</option></select></div>
-            <div class="field"><label>Subtítulos</label><select id="av-f-subt"><option value="">Todos</option><option value="c/Subt">c/Subt</option><option value="s/Subt">s/Subt</option></select></div>
-            <div class="field"><label>Salida</label><select id="av-f-salida"><option value="">Todas</option><option value="Sin Salida">Sin Salida</option><option value="1 Salida">1 Salida</option><option value="1 Jornada">1 Jornada</option><option value="Estudio">Estudio</option></select></div>
-            <div class="field"><label>Duración</label><select id="av-f-dur"><option value="">Todas</option><option value="<1 min">&lt;1 min</option><option value="1-3 min">1-3 min</option><option value="3-5 min">3-5 min</option><option value="25-30 min">25-30 min</option></select></div>
-          </div>
+        <div class="quick-bar no-print">
           <div class="grid-2">
-            <div class="field">
-              <label>Código AV filtrado</label>
-              <div style="display:flex; gap:6px;">
-                <select id="av-catalog-select"></select>
-                <button class="btn btn-primary" id="btn-add-av">Agregar AV</button>
+            <div>
+              <label style="font-size:11px;font-weight:600;color:var(--muted);">Videos</label>
+              <div class="chip-group" data-av-filter="videos">
+                <button class="chip active" data-val="">Todos</button>
+                <button class="chip" data-val="<=6">&lt;=6</button>
+                <button class="chip" data-val=">6">&gt;6</button>
+                <button class="chip" data-val="<=5">&lt;=5</button>
+                <button class="chip" data-val=">5">&gt;5</button>
+                <button class="chip" data-val="estudio">Estudio</button>
               </div>
             </div>
-            <div class="field">
-              <label>Extras Audiovisuales</label>
-              <div style="display:flex; gap:6px;">
-                <select id="av-extra-select"></select>
-                <button class="btn" id="btn-add-av-extra">Agregar Extra</button>
-                <button class="btn" id="btn-add-av-free">+ Libre</button>
+            <div>
+              <label style="font-size:11px;font-weight:600;color:var(--muted);">Subtítulos &amp; Salida</label>
+              <div class="chip-group" data-av-filter="subtitulos">
+                <button class="chip active" data-val="">Todos</button>
+                <button class="chip" data-val="c/Subt">c/Subt</button>
+                <button class="chip" data-val="s/Subt">s/Subt</button>
               </div>
             </div>
           </div>
+          <div class="quick-pills" id="av-pills" style="margin-top:10px;"></div>
+          <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border);">
+            <span style="font-size:11px;font-weight:600;color:var(--muted);">Extras:</span>
+            <span id="av-extra-pills" style="display:inline-flex; gap:6px; flex-wrap:wrap; margin-left:6px;"></span>
+          </div>
         </div>
-        <table>
-          <thead>
-            <tr><th>Código</th><th>Descripción</th><th>CLP Unit.</th><th>Cant.</th><th>Impuesto</th><th>Subtotal CLP</th><th class="no-print"></th></tr>
-          </thead>
-          <tbody id="av-tbody"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Código</th><th>Descripción</th><th>CLP Unit.</th><th>Cant.</th><th>Impuesto</th><th>Subtotal CLP</th><th class="no-print"></th></tr></thead>
+            <tbody id="av-tbody"></tbody>
+          </table>
+        </div>
       </div>
 
-      <!-- STEP 5: Materiales e Informes -->
-      <div class="step-panel" data-step="5">
-        <h3>5. Materiales e Informes (CLP)</h3>
-        <div class="grid-2 no-print">
-          <div class="field">
-            <label>Materiales</label>
-            <div style="display:flex; gap:6px;">
-              <select id="mat-catalog-select"></select>
-              <button class="btn btn-primary" id="btn-add-mat">Agregar</button>
-              <button class="btn" id="btn-add-mat-free">+ Libre</button>
-            </div>
-          </div>
-          <div class="field">
-            <label>Informes</label>
-            <div style="display:flex; gap:6px;">
-              <select id="rep-catalog-select"></select>
-              <button class="btn btn-primary" id="btn-add-rep">Agregar</button>
-              <button class="btn" id="btn-add-rep-free">+ Libre</button>
-            </div>
-          </div>
+      <!-- STEP 4: Materiales -->
+      <div class="step-panel" data-step="4">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0;">4. Materiales (CLP)</h3>
+          <button class="btn no-print" id="btn-add-mat-free">+ Ítem Libre</button>
         </div>
-        <h4>Materiales</h4>
-        <table>
-          <thead><tr><th>Código</th><th>Descripción</th><th>CLP Unit.</th><th>Cant.</th><th>Impuesto</th><th>Subtotal CLP</th><th class="no-print"></th></tr></thead>
-          <tbody id="mat-tbody"></tbody>
-        </table>
-        <h4 style="margin-top:16px;">Informes</h4>
-        <table>
-          <thead><tr><th>Código</th><th>Descripción</th><th>CLP Unit.</th><th>Cant.</th><th>Impuesto</th><th>Subtotal CLP</th><th class="no-print"></th></tr></thead>
-          <tbody id="rep-tbody"></tbody>
-        </table>
+        <div class="quick-bar no-print">
+          <input type="text" id="mat-search" placeholder="Buscar material (ej: DISC, Bitácoras, Canva)..." style="width:100%;" />
+          <div class="quick-pills" id="mat-pills"></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Código</th><th>Descripción</th><th>CLP Unit.</th><th>Cant.</th><th>Impuesto</th><th>Subtotal CLP</th><th class="no-print"></th></tr></thead>
+            <tbody id="mat-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- STEP 5: Informes -->
+      <div class="step-panel" data-step="5">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0;">5. Informes (CLP)</h3>
+          <button class="btn no-print" id="btn-add-rep-free">+ Ítem Libre</button>
+        </div>
+        <div class="quick-bar no-print">
+          <div class="quick-pills" id="rep-pills"></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Código</th><th>Descripción</th><th>CLP Unit.</th><th>Cant.</th><th>Impuesto</th><th>Subtotal CLP</th><th class="no-print"></th></tr></thead>
+            <tbody id="rep-tbody"></tbody>
+          </table>
+        </div>
       </div>
 
       <!-- STEP 6: Viajes y Catering -->
       <div class="step-panel" data-step="6">
-        <h3>6. Viajes y Catering (CLP)</h3>
-        <div class="grid-2 no-print">
-          <div class="field">
-            <label>Packs de Viajes</label>
-            <div style="display:flex; gap:6px;">
-              <select id="trv-catalog-select"></select>
-              <button class="btn btn-primary" id="btn-add-trv">Agregar</button>
-              <button class="btn" id="btn-add-trv-free">+ Libre</button>
-            </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0;">6. Viajes y Catering (CLP)</h3>
+          <div style="display:flex; gap:6px;" class="no-print">
+            <button class="btn" id="btn-add-trv-free">+ Viaje Libre</button>
+            <button class="btn" id="btn-add-cat-free">+ Catering Libre</button>
           </div>
-          <div class="field">
-            <label>Catering</label>
-            <div style="display:flex; gap:6px;">
-              <select id="cat-catalog-select"></select>
-              <button class="btn btn-primary" id="btn-add-cat">Agregar</button>
-              <button class="btn" id="btn-add-cat-free">+ Libre</button>
-            </div>
-          </div>
+        </div>
+        <div class="quick-bar no-print">
+          <div style="font-size:11px;font-weight:600;color:var(--muted);">Packs de Viajes (1 clic):</div>
+          <div class="quick-pills" id="trv-pills"></div>
+          <div style="font-size:11px;font-weight:600;color:var(--muted); margin-top:8px;">Catering:</div>
+          <div class="quick-pills" id="cat-pills"></div>
         </div>
         <h4>Viajes</h4>
-        <table>
-          <thead><tr><th>Código</th><th>Descripción</th><th>CLP Unit.</th><th>Cant.</th><th>Impuesto</th><th>Subtotal CLP</th><th class="no-print"></th></tr></thead>
-          <tbody id="trv-tbody"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Código</th><th>Descripción</th><th>CLP Unit.</th><th>Cant.</th><th>Impuesto</th><th>Subtotal CLP</th><th class="no-print"></th></tr></thead>
+            <tbody id="trv-tbody"></tbody>
+          </table>
+        </div>
         <h4 style="margin-top:16px;">Catering</h4>
-        <table>
-          <thead><tr><th>Código</th><th>Descripción</th><th>CLP Unit.</th><th>Cant.</th><th>Impuesto</th><th>Subtotal CLP</th><th class="no-print"></th></tr></thead>
-          <tbody id="cat-tbody"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Código</th><th>Descripción</th><th>CLP Unit.</th><th>Cant.</th><th>Impuesto</th><th>Subtotal CLP</th><th class="no-print"></th></tr></thead>
+            <tbody id="cat-tbody"></tbody>
+          </table>
+        </div>
       </div>
 
-      <!-- STEP 7: Costos Fijos -->
+      <!-- STEP 7: Estructura y Resumen -->
       <div class="step-panel" data-step="7">
-        <h3>7. Costos Fijos y Software</h3>
+        <h3 style="margin-top:0;">7. Estructura, Costos Fijos y Resumen</h3>
+        <h4 style="margin:10px 0 8px;">Clase de Proyecto</h4>
+        <div class="option-cards" id="class-cards">
+          <div class="option-card" data-cls=""><div class="option-card-title">Automática</div><div class="option-card-sub">Según Variables</div></div>
+          <div class="option-card" data-cls="A"><div class="option-card-title">Clase A (25%)</div><div class="option-card-sub">&lt;= $2M CLP</div></div>
+          <div class="option-card" data-cls="B"><div class="option-card-title">Clase B (50%)</div><div class="option-card-sub">&lt;= $7M CLP</div></div>
+          <div class="option-card" data-cls="C"><div class="option-card-title">Clase C (75%)</div><div class="option-card-sub">&lt;= $15M CLP</div></div>
+          <div class="option-card" data-cls="D"><div class="option-card-title">Clase D (100%)</div><div class="option-card-sub">&gt; $15M CLP</div></div>
+        </div>
         <div class="grid-2">
-          <div class="field">
-            <label>Software Anual (CLP)</label>
-            <input type="number" id="f-sw-annual" step="100" />
-          </div>
-          <div class="field">
-            <label>Proyectos Software / Año</label>
-            <input type="number" id="f-sw-proj" min="1" />
-          </div>
-          <div class="field">
-            <label>Estructura Anual (CLP)</label>
-            <input type="number" id="f-str-annual" step="100" />
-          </div>
-          <div class="field">
-            <label>Proyectos Estructura / Año</label>
-            <input type="number" id="f-str-proj" min="1" />
-          </div>
+          <div class="field"><label>Software Anual (CLP)</label><input type="number" id="f-sw-annual" step="100" class="mono" /></div>
+          <div class="field"><label>Proyectos Software / Año</label><input type="number" id="f-sw-proj" min="1" class="mono" /></div>
+          <div class="field"><label>Estructura Anual (CLP)</label><input type="number" id="f-str-annual" step="100" class="mono" /></div>
+          <div class="field"><label>Proyectos Estructura / Año</label><input type="number" id="f-str-proj" min="1" class="mono" /></div>
         </div>
-        <div class="field" style="max-width:260px;">
-          <label>Clase de Proyecto (A&lt;=2M 25%, B&lt;=7M 50%, C&lt;=15M 75%, D&gt;15M 100%)</label>
-          <select id="f-class-override">
-            <option value="">Automática según Variables</option>
-            <option value="A">Clase A (25%)</option>
-            <option value="B">Clase B (50%)</option>
-            <option value="C">Clase C (75%)</option>
-            <option value="D">Clase D (100%)</option>
-          </select>
-        </div>
+      </div>
+
+      <div class="step-footer no-print">
+        <button class="btn" id="btn-prev-step">← Anterior</button>
+        <button class="btn btn-primary" id="btn-next-step">Siguiente →</button>
       </div>
     </section>
 
-    <!-- LIVE SIDE PANEL -->
-    <aside class="card sidebar">
-      <h3 style="margin-top:0;">Panel Lateral en Vivo</h3>
-      <div id="live-summary"></div>
+    <!-- STICKY RIGHT COCKPIT -->
+    <aside class="cockpit">
+      <div class="card" id="live-cockpit"></div>
     </aside>
   </main>
 
   <!-- MODAL CATÁLOGOS -->
   <div class="modal-backdrop" id="catalogs-modal">
     <div class="modal">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3>Editar Catálogos Maestros (JSON)</h3>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0;">Catálogos Maestros</h3>
         <button class="btn" id="btn-close-catalogs">Cerrar</button>
       </div>
-      <textarea id="catalogs-json" style="width:100%; height:400px; font-family:monospace; font-size:12px; margin:10px 0;"></textarea>
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <div class="segmented" id="cat-tabs" style="margin-bottom:12px;">
+        <button data-tab="facilitators" class="active">Facilitadores</button>
+        <button data-tab="materials">Materiales</button>
+        <button data-tab="reports">Informes</button>
+        <button data-tab="travel">Viajes</button>
+        <button data-tab="catering">Catering</button>
+        <button data-tab="json">JSON Avanzado</button>
+      </div>
+      <div id="cat-editor-body"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
         <button class="btn btn-primary" id="btn-save-catalogs">Guardar Catálogos</button>
       </div>
     </div>
   </div>
 
+  <div class="toast-container" id="toast-container"></div>
   <script src="/static/app.js"></script>
 </body>
 </html>
