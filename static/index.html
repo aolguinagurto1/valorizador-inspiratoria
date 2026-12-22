@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Valorizador Inspiratoria — Personas, aprendizaje y tecnología</title>
   <link rel="icon" type="image/png" href="/static/logo-inspiratoria.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=20261222-inspiratoria" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261222-inspiratoria-v2" />
 </head>
 <body>
   <header class="topbar no-print">
@@ -19,7 +19,7 @@
       <span id="save-status" class="status-pill"><span class="status-dot"></span><span>Guardado</span></span>
     </div>
     <div class="topbar-actions">
-      <button class="btn" id="btn-showroom" title="Ocultar márgenes y costos internos para co-diseñar con el cliente">Modo Showroom</button>
+      <button class="btn" id="btn-showroom" title="Ocultar márgenes y costos internos para co-diseñar con el cliente">Vista Cliente</button>
       <div class="segmented" id="currency-toggle" title="Moneda protagonista">
         <button data-curr="uf" class="active">UF</button>
         <button data-curr="clp">CLP</button>
@@ -62,8 +62,8 @@
       <div class="stage-card">
         <div class="stage-header">
           <div>
-            <div class="micro">Program DNA &amp; Blueprint Stage</div>
-            <div class="serif" id="stage-title" style="font-size:22px;font-weight:600;margin-top:2px;">BCH | Maestros gui 2027 v1</div>
+            <div class="micro">Arquitectura del Programa</div>
+            <div class="serif" id="stage-title" style="font-size:22px;font-weight:700;margin-top:2px;">BCH | Maestros gui 2027 v1</div>
           </div>
           <div class="class-emblem" id="stage-class-emblem">CLASE C · 75%</div>
         </div>
@@ -235,7 +235,7 @@
     <div class="drawer">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <div>
-          <div class="micro">Equipamiento Opcional</div>
+          <div class="micro">Catálogo de Experiencias</div>
           <h3 class="serif" id="drawer-title" style="font-size:22px;margin:2px 0 0;">Catálogo</h3>
         </div>
         <button class="btn" id="btn-close-drawer">Cerrar</button>
@@ -249,7 +249,11 @@
   <div class="modal-backdrop" id="wizard-modal">
     <div class="modal" style="width:min(740px,100%);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <div><div class="micro">Atelier Deal Builder</div><h3 class="serif" style="font-size:24px;margin:2px 0 0;">Nueva Valorización</h3></div>
+        <div>
+          <img src="/static/logo-inspiratoria.png" alt="Inspiratoria" style="height:22px;width:auto;margin-bottom:4px;" />
+          <div class="micro">Diseño de Experiencia</div>
+          <h3 class="serif" style="font-size:24px;margin:2px 0 0;">Nueva Valorización</h3>
+        </div>
         <button class="btn" id="btn-close-wizard">Cerrar</button>
       </div>
       <div class="grid-2">
@@ -314,6 +318,6 @@
   </div>
 
   <div class="toast-container" id="toast-container"></div>
-  <script src="/static/app.js?v=20261222-inspiratoria"></script>
+  <script src="/static/app.js?v=20261222-inspiratoria-v2"></script>
 </body>
 </html>
