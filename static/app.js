@@ -63,13 +63,20 @@ function goToStep(step) {
   document.getElementById('btn-next-step').disabled = activeStep === 7;
 }
 
+function applyLogoTheme(theme) {
+  const src = theme === 'dark' ? '/static/logo-inspiratoria-dark.png' : '/static/logo-inspiratoria.png';
+  document.querySelectorAll('img[alt="Inspiratoria"]').forEach((img) => { img.src = src; });
+}
+
 function setupTheme() {
   const saved = localStorage.getItem('vi_inspiratoria_theme') || 'light';
   document.documentElement.setAttribute('data-theme', saved);
+  applyLogoTheme(saved);
   document.getElementById('btn-theme').addEventListener('click', () => {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     localStorage.setItem('vi_inspiratoria_theme', next);
+    applyLogoTheme(next);
   });
 }
 
@@ -255,6 +262,13 @@ function bindBudgetToForm() {
   document.getElementById('r-uf').value = b.rates?.uf ?? 44051.25;
   document.getElementById('r-usd').value = b.rates?.usd ?? 1040;
   document.getElementById('r-cop').value = b.rates?.cop ?? 4.3052;
+  document.getElementById('p-clp-inf').value = b.clp_inflation_pct ?? 0;
+  document.getElementById('p-margin-mode').value = b.margin_mode || 'markup';
+  document.getElementById('p-exec-year').value = String(b.execution_year || 2027);
+  document.getElementById('p-tax-regime').value = b.tax_regime || 'exento_otec';
+  document.getElementById('p-validity').value = b.validity_days ?? 30;
+  document.getElementById('p-contract-curr').value = b.contract_currency || 'UF';
+  document.getElementById('p-billing').value = b.billing_milestones || '40% / 30% / 30%';
 
   const c = b.commissions || {};
   document.querySelectorAll('#sale1-cards .option-card').forEach((el) => el.classList.toggle('selected', el.dataset.sale1 === (c.sale1_type || 'renovacion')));
@@ -291,6 +305,13 @@ function readFormToBudget() {
     usd: parseFloat(document.getElementById('r-usd').value) || 1040,
     cop: parseFloat(document.getElementById('r-cop').value) || 4.3052,
   };
+  b.clp_inflation_pct = parseFloat(document.getElementById('p-clp-inf').value) || 0;
+  b.margin_mode = document.getElementById('p-margin-mode').value || 'markup';
+  b.execution_year = parseInt(document.getElementById('p-exec-year').value, 10) || 2027;
+  b.tax_regime = document.getElementById('p-tax-regime').value || 'exento_otec';
+  b.validity_days = parseInt(document.getElementById('p-validity').value, 10) || 30;
+  b.contract_currency = document.getElementById('p-contract-curr').value || 'UF';
+  b.billing_milestones = document.getElementById('p-billing').value || '40% / 30% / 30%';
   const selSale1 = document.querySelector('#sale1-cards .option-card.selected');
   const selPtype = document.querySelector('#projtype-cards .option-card.selected');
   b.commissions = {
@@ -475,8 +496,86 @@ function renderCatalogEditor(tab) {
 
 async function init() {
   setupTheme();
+
+  // Public share link mode (?share=<token>)
+  const shareToken = new URLSearchParams(window.location.search).get('share');
+  if (shareToken) {
+    const pub = await api(`/api/public/quotes/${shareToken}`);
+    document.body.innerHTML = `
+      <main style="max-width:820px;margin:32px auto;padding:24px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--border);padding-bottom:16px;margin-bottom:18px;">
+          <div>
+            <img src="/static/logo-inspiratoria.png" alt="Inspiratoria" style="height:26px;width:auto;margin-bottom:6px;" />
+            <div class="micro" style="color:var(--accent);">Propuesta Comercial · Personas, aprendizaje y tecnología</div>
+            <h2 style="margin:4px 0;">${pub.name}</h2>
+            <div style="color:var(--text-secondary);">Cliente: <strong>${pub.client || 'Por definir'}</strong> · ${pub.participants} participantes · ${pub.months} meses</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="micro">Inversión Total</div>
+            <div class="mono" style="font-size:26px;font-weight:800;">${fmtUF(pub.precio_venta.uf)}</div>
+            <div class="mono" style="font-size:12px;color:var(--muted);">${fmtCLP(pub.precio_venta.clp)} · ${fmtUSD(pub.precio_venta.usd)}</div>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="kpi-mini"><div class="micro">Por Participante</div><div class="kpi-mini-val mono">${fmtUF(pub.costo_participante.uf)}</div></div>
+          <div class="kpi-mini"><div class="micro">Hitos Facturación</div><div class="kpi-mini-val mono">${pub.billing_milestones}</div></div>
+          <div class="kpi-mini"><div class="micro">Vigencia</div><div class="kpi-mini-val mono">${pub.validity_days} días</div></div>
+        </div>
+      </main>`;
+    return;
+  }
+
+  // Optional APP_ACCESS_CODE
+  const auth = await api('/api/auth/status');
+  if (auth.required && sessionStorage.getItem('vi_auth_ok') !== '1') {
+    document.getElementById('auth-modal').classList.add('open');
+    await new Promise((resolve) => {
+      document.getElementById('btn-auth-submit').addEventListener('click', async () => {
+        try {
+          await api('/api/auth/verify', { method: 'POST', body: JSON.stringify({ code: document.getElementById('auth-code-input').value }) });
+          sessionStorage.setItem('vi_auth_ok', '1');
+          document.getElementById('auth-modal').classList.remove('open');
+          resolve();
+        } catch { showToast('Código incorrecto'); }
+      });
+    });
+  }
+
   masterCatalogs = await api('/api/catalogs');
   await loadBudgetsList();
+
+  // More menu (⋯) & Share
+  document.getElementById('btn-more').addEventListener('click', () => document.getElementById('more-menu').classList.toggle('open'));
+  document.getElementById('btn-share').addEventListener('click', async () => {
+    const res = await api(`/api/budgets/${currentBudgetId}`);
+    const url = `${window.location.origin}/?share=${res.share_token}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    showToast('Link seguro copiado al portapapeles');
+  });
+
+  // Compare modal
+  document.getElementById('btn-compare').addEventListener('click', async () => {
+    document.getElementById('more-menu').classList.remove('open');
+    const list = await api('/api/budgets');
+    const opts = list.map((b) => `<option value="${b.id}">${b.name}</option>`).join('');
+    document.getElementById('cmp-a').innerHTML = opts;
+    document.getElementById('cmp-b').innerHTML = opts;
+    if (list.length > 1) document.getElementById('cmp-b').value = list[1].id;
+    const renderCmp = async () => {
+      const [a, b] = await Promise.all([api(`/api/budgets/${document.getElementById('cmp-a').value}`), api(`/api/budgets/${document.getElementById('cmp-b').value}`)]);
+      const dUF = b.calculation.precio_venta.uf - a.calculation.precio_venta.uf;
+      document.getElementById('compare-body').innerHTML = `
+        <div class="summary-line"><span>Precio Venta</span><span class="mono">${fmtUF(a.calculation.precio_venta.uf)} vs ${fmtUF(b.calculation.precio_venta.uf)} (Δ ${dUF >= 0 ? '+' : ''}${dUF.toFixed(4)} UF)</span></div>
+        <div class="summary-line"><span>Por Participante</span><span class="mono">${fmtUF(a.calculation.costo_participante.uf)} vs ${fmtUF(b.calculation.costo_participante.uf)}</span></div>
+        <div class="summary-line"><span>Margen %</span><span class="mono">${a.calculation.margen_utilidad.pct_precio_venta}% vs ${b.calculation.margen_utilidad.pct_precio_venta}%</span></div>
+      `;
+    };
+    document.getElementById('cmp-a').onchange = renderCmp;
+    document.getElementById('cmp-b').onchange = renderCmp;
+    await renderCmp();
+    document.getElementById('compare-modal').classList.add('open');
+  });
+  document.getElementById('btn-close-compare').addEventListener('click', () => document.getElementById('compare-modal').classList.remove('open'));
 
   document.querySelectorAll('#steps-nav .chapter-btn').forEach((b) => b.addEventListener('click', () => goToStep(b.dataset.step)));
   document.getElementById('btn-prev-step').addEventListener('click', () => goToStep(activeStep - 1));

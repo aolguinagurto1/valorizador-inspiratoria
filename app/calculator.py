@@ -1,13 +1,9 @@
 from typing import Dict, Any, Tuple
 
+BH_RATES_BY_YEAR = {2025: 0.145, 2026: 0.1525, 2027: 0.16, 2028: 0.17}
+
 
 def determine_project_class(variables_clp: float, override: str | None = None) -> Tuple[str, float]:
-    """
-    Clase A <= 2M: 25%
-    Clase B <= 7M: 50%
-    Clase C <= 15M: 75%
-    Clase D > 15M: 100%
-    """
     mapping = {"A": 0.25, "B": 0.50, "C": 0.75, "D": 1.00}
     if override and override in mapping:
         return override, mapping[override]
@@ -29,37 +25,40 @@ def calculate_budget(budget: Dict[str, Any]) -> Dict[str, Any]:
     participants = max(int(budget.get("participants", 1) or 1), 1)
     months = max(float(budget.get("months", 1) or 1), 0.0)
     markup = float(budget.get("markup", 0.61))
+    margin_mode = budget.get("margin_mode", "markup")
     reserve_rate = float(budget.get("reserve_rate", 0.10))
     milestones = max(int(budget.get("payment_milestones", 1) or 1), 1)
 
+    clp_inflation_pct = float(budget.get("clp_inflation_pct", 0.0) or 0.0)
+    clp_factor = 1.0 + (clp_inflation_pct / 100.0)
+
+    execution_year = int(budget.get("execution_year", 2027) or 2027)
+    bh_rate = BH_RATES_BY_YEAR.get(execution_year, 0.16)
+    bh_gross_up = bool(budget.get("bh_gross_up", False))
+    tax_regime = budget.get("tax_regime", "exento_otec")
+
     # 1. Facilitators (UF)
-    fac_uf = sum(
-        float(item.get("uf", 0)) * float(item.get("qty", 1))
-        for item in budget.get("facilitators", [])
-    )
+    fac_uf = 0.0
+    total_fac_qty = 0.0
+    for item in budget.get("facilitators", []):
+        qty = float(item.get("qty", 1))
+        total_fac_qty += qty
+        u_uf = float(item.get("uf", 0))
+        if bh_gross_up and str(item.get("tax", "")).startswith("BH_"):
+            u_uf = u_uf / max(1.0 - bh_rate, 0.01)
+        fac_uf += u_uf * qty
     fac_clp = fac_uf * uf_rate
 
-    # 2. CLP categories
-    av_clp = sum(
-        float(item.get("clp", 0)) * float(item.get("qty", 1))
-        for item in budget.get("audiovisual", [])
-    )
-    mat_clp = sum(
-        float(item.get("clp", 0)) * float(item.get("qty", 1))
-        for item in budget.get("materials", [])
-    )
-    rep_clp = sum(
-        float(item.get("clp", 0)) * float(item.get("qty", 1))
-        for item in budget.get("reports", [])
-    )
-    trv_clp = sum(
-        float(item.get("clp", 0)) * float(item.get("qty", 1))
-        for item in budget.get("travel", [])
-    )
-    cat_clp = sum(
-        float(item.get("clp", 0)) * float(item.get("qty", 1))
-        for item in budget.get("catering", [])
-    )
+    # 2. CLP categories (with optional IPC / CLP inflation adjustment)
+    def sum_clp(key: str) -> float:
+        raw = sum(float(i.get("clp", 0)) * float(i.get("qty", 1)) for i in budget.get(key, []))
+        return raw * clp_factor
+
+    av_clp = sum_clp("audiovisual")
+    mat_clp = sum_clp("materials")
+    rep_clp = sum_clp("reports")
+    trv_clp = sum_clp("travel")
+    cat_clp = sum_clp("catering")
 
     # 3. Variables
     variables_clp = fac_clp + av_clp + mat_clp + rep_clp + trv_clp + cat_clp
@@ -73,58 +72,60 @@ def calculate_budget(budget: Dict[str, Any]) -> Dict[str, Any]:
     fixed_cfg = budget.get("fixed_costs", {})
     sw_annual = float(fixed_cfg.get("software_annual", 5952000.0))
     sw_projects = max(float(fixed_cfg.get("software_projects", 10) or 10), 1.0)
-    sw_monthly = sw_annual / sw_projects / 12.0
-    sw_clp = sw_monthly * months
+    sw_clp = (sw_annual / sw_projects / 12.0) * months * clp_factor
 
     str_annual = float(fixed_cfg.get("structure_annual", 91011432.68))
     str_projects = max(float(fixed_cfg.get("structure_projects", 10) or 10), 1.0)
     str_monthly = str_annual / str_projects / 12.0
 
-    project_class, class_factor = determine_project_class(
-        variables_clp, fixed_cfg.get("class_override")
-    )
-    str_clp = str_monthly * months * class_factor
+    project_class, class_factor = determine_project_class(variables_clp, fixed_cfg.get("class_override"))
+    str_clp = str_monthly * months * class_factor * clp_factor
 
     fijos_clp = sw_clp + str_clp
     fijos_uf = fijos_clp / uf_rate
 
     # 6. Precio Neto
-    precio_neto_uf = (variables_uf + fijos_uf + reserva_uf) * (1.0 + markup)
+    costo_base_uf = variables_uf + fijos_uf + reserva_uf
+    if margin_mode == "gross_margin":
+        denom = max(1.0 - min(markup, 0.95), 0.05)
+        precio_neto_uf = costo_base_uf / denom
+    else:
+        precio_neto_uf = costo_base_uf * (1.0 + markup)
     precio_neto_clp = precio_neto_uf * uf_rate
 
     # 7. Comisiones (Costos Venta)
     comm = budget.get("commissions", {})
-    sale1_rate = float(comm.get("sale1_rate", 0.0))
-    sale2_rate = float(comm.get("sale2_rate", 0.0))
-    jp_rate = float(comm.get("jefe_proyecto", 0.0))
-    coord_rate = float(comm.get("coordinacion", 0.0))
-    fin_rate = float(comm.get("finanzas", 0.0))
-    com_rate = float(comm.get("comunicaciones", 0.0))
-    dg_rate = float(comm.get("diseno_grafico", 0.0))
-
-    total_comm_rate = (
-        sale1_rate + sale2_rate + jp_rate + coord_rate + fin_rate + com_rate + dg_rate
+    total_comm_rate = sum(
+        float(comm.get(k, 0.0))
+        for k in ("sale1_rate", "sale2_rate", "jefe_proyecto", "coordinacion", "finanzas", "comunicaciones", "diseno_grafico")
     )
     costos_venta_uf = total_comm_rate * precio_neto_uf
     costos_venta_clp = costos_venta_uf * uf_rate
 
-    # 8. Precio Venta
+    # 8. Precio Venta & Régimen Tributario
     precio_venta_uf = precio_neto_uf + costos_venta_uf
     precio_venta_clp = precio_venta_uf * uf_rate
 
-    # 9. Costo por participante & Margen
+    iva_rate = 0.19 if tax_regime == "afecto_iva" else 0.0
+    iva_uf = precio_venta_uf * iva_rate
+    iva_clp = precio_venta_clp * iva_rate
+    precio_venta_con_iva_uf = precio_venta_uf + iva_uf
+    precio_venta_con_iva_clp = precio_venta_clp + iva_clp
+
+    # SENCE referential coverage (max ~5.000 CLP/hr * hours * pax, capped at 50% of total)
+    sence_cov_clp = min(precio_venta_clp * 0.5, total_fac_qty * participants * 5000.0) if tax_regime == "exento_sence" else 0.0
+
+    # 9. KPIs & Margen
     costo_participante_uf = precio_venta_uf / participants
     costo_participante_clp = precio_venta_clp / participants
+    uf_per_hour_pax = (precio_venta_uf / (participants * max(total_fac_qty, 1.0))) if total_fac_qty > 0 else 0.0
 
     margen_utilidad_uf = precio_neto_uf - variables_uf - fijos_uf
     margen_utilidad_clp = margen_utilidad_uf * uf_rate
-    margen_pct_venta = (
-        (margen_utilidad_uf / precio_venta_uf) * 100.0 if precio_venta_uf > 0 else 0.0
-    )
+    margen_pct_venta = (margen_utilidad_uf / precio_venta_uf) * 100.0 if precio_venta_uf > 0 else 0.0
 
-    # Commission breakdown by milestones / months
-    venta_comm_clp = (sale1_rate + sale2_rate) * precio_neto_clp
-    ops_comm_clp = (jp_rate + coord_rate + fin_rate + com_rate + dg_rate) * precio_neto_clp
+    venta_comm_clp = (float(comm.get("sale1_rate", 0.0)) + float(comm.get("sale2_rate", 0.0))) * precio_neto_clp
+    ops_comm_clp = (total_comm_rate - float(comm.get("sale1_rate", 0.0)) - float(comm.get("sale2_rate", 0.0))) * precio_neto_clp
 
     def to_currencies(clp_val: float, uf_val: float) -> Dict[str, float]:
         return {
@@ -148,6 +149,13 @@ def calculate_budget(budget: Dict[str, Any]) -> Dict[str, Any]:
         "project_class": project_class,
         "class_factor": class_factor,
         "total_comm_rate": round(total_comm_rate, 8),
+        "bh_retention_rate": bh_rate,
+        "tax_regime": tax_regime,
+        "clp_inflation_pct": clp_inflation_pct,
+        "uf_inflation_warning": bool(uf_rate > 40000 and clp_inflation_pct == 0 and (av_clp + mat_clp + rep_clp + trv_clp + cat_clp) > 0),
+        "total_hours": round(total_fac_qty, 2),
+        "uf_per_hour_participant": round(uf_per_hour_pax, 4),
+        "sence_coverage_clp": round(sence_cov_clp, 2),
         "commissions_detail": {
             "venta_total_clp": round(venta_comm_clp, 2),
             "venta_por_hito_clp": round(venta_comm_clp / milestones, 2),
@@ -160,6 +168,8 @@ def calculate_budget(budget: Dict[str, Any]) -> Dict[str, Any]:
         "precio_neto": to_currencies(precio_neto_clp, precio_neto_uf),
         "costos_venta": to_currencies(costos_venta_clp, costos_venta_uf),
         "precio_venta": to_currencies(precio_venta_clp, precio_venta_uf),
+        "iva": to_currencies(iva_clp, iva_uf),
+        "precio_venta_con_iva": to_currencies(precio_venta_con_iva_clp, precio_venta_con_iva_uf),
         "costo_participante": to_currencies(costo_participante_clp, costo_participante_uf),
         "margen_utilidad": {
             **to_currencies(margen_utilidad_clp, margen_utilidad_uf),

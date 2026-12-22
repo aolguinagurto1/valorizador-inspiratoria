@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Valorizador Inspiratoria — Personas, aprendizaje y tecnología</title>
   <link rel="icon" type="image/png" href="/static/logo-inspiratoria.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=20261222-inspiratoria-v2" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261222-inspiratoria-v3" />
 </head>
 <body>
   <header class="topbar no-print">
@@ -25,13 +25,20 @@
         <button data-curr="clp">CLP</button>
         <button data-curr="usd">USD</button>
       </div>
-      <button class="btn" id="btn-theme" title="Atelier Obsidian / Gallery Alabaster">◐</button>
+      <button class="btn" id="btn-theme" title="Cambiar tema">◐</button>
       <button class="btn btn-gold internal-only" id="btn-save">Guardar</button>
-      <button class="btn internal-only" id="btn-duplicate">Duplicar</button>
-      <button class="btn btn-danger internal-only" id="btn-delete">Eliminar</button>
-      <button class="btn internal-only" id="btn-catalogs">Catálogos</button>
-      <button class="btn internal-only" id="btn-csv">CSV</button>
+      <button class="btn internal-only" id="btn-share" title="Copiar link seguro para el cliente">Compartir</button>
       <button class="btn" id="btn-proposal">Dossier A4</button>
+      <div class="dropdown-wrap internal-only">
+        <button class="btn" id="btn-more" title="Más acciones">⋯</button>
+        <div class="dropdown-menu" id="more-menu">
+          <button class="btn" id="btn-compare">Comparar versiones</button>
+          <button class="btn" id="btn-duplicate">Duplicar</button>
+          <button class="btn" id="btn-catalogs">Catálogos</button>
+          <button class="btn" id="btn-csv">Exportar CSV</button>
+          <button class="btn btn-danger" id="btn-delete">Eliminar</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -100,6 +107,17 @@
           <div class="field"><label>Tasa UF (CLP)</label><input type="number" id="r-uf" step="0.01" class="mono" /></div>
           <div class="field"><label>Tasa USD (CLP)</label><input type="number" id="r-usd" step="0.01" class="mono" /></div>
           <div class="field"><label>Tasa COP</label><input type="number" id="r-cop" step="0.0001" class="mono" /></div>
+        </div>
+        <div class="grid-4 internal-only">
+          <div class="field"><label>Reajuste IPC Costos CLP (%)</label><input type="number" id="p-clp-inf" step="0.5" value="0" class="mono" /></div>
+          <div class="field"><label>Modo Rentabilidad</label><select id="p-margin-mode"><option value="markup">Markup s/ Costo</option><option value="gross_margin">Margen s/ Venta</option></select></div>
+          <div class="field"><label>Año Ejecución (BH Chile)</label><select id="p-exec-year"><option value="2026">2026 (15.25%)</option><option value="2027" selected>2027 (16.00%)</option><option value="2028">2028+ (17.00%)</option></select></div>
+          <div class="field"><label>Régimen Tributario</label><select id="p-tax-regime"><option value="exento_otec">Exento IVA (OTEC)</option><option value="exento_sence">Exento + SENCE</option><option value="afecto_iva">Afecto IVA (19%)</option></select></div>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label>Vigencia Oferta (días)</label><input type="number" id="p-validity" value="30" min="1" /></div>
+          <div class="field"><label>Moneda Contrato</label><select id="p-contract-curr"><option value="UF">UF</option><option value="CLP">CLP Fijo</option></select></div>
+          <div class="field"><label>Hitos Facturación</label><input type="text" id="p-billing" value="40% / 30% / 30%" /></div>
         </div>
 
         <div class="internal-only">
@@ -317,7 +335,33 @@
     </div>
   </div>
 
+  <!-- COMPARE MODAL -->
+  <div class="modal-backdrop" id="compare-modal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 class="serif" style="font-size:22px;margin:0;">Comparador de Versiones (v1 vs v2)</h3>
+        <button class="btn" id="btn-close-compare">Cerrar</button>
+      </div>
+      <div class="grid-2" style="margin-bottom:14px;">
+        <div class="field"><label>Versión A</label><select id="cmp-a"></select></div>
+        <div class="field"><label>Versión B</label><select id="cmp-b"></select></div>
+      </div>
+      <div id="compare-body"></div>
+    </div>
+  </div>
+
+  <!-- ACCESS CODE MODAL -->
+  <div class="modal-backdrop" id="auth-modal">
+    <div class="modal" style="width:min(400px,100%);text-align:center;">
+      <img src="/static/logo-inspiratoria.png" alt="Inspiratoria" style="height:28px;width:auto;margin-bottom:12px;" />
+      <h3 style="margin:0 0 8px;">Acceso Interno Inspiratoria</h3>
+      <p style="color:var(--muted);font-size:12.5px;margin:0 0 14px;">Ingresa el código de acceso para ver costos y márgenes.</p>
+      <input type="password" id="auth-code-input" placeholder="Código de acceso" style="width:100%;margin-bottom:12px;" />
+      <button class="btn btn-gold" id="btn-auth-submit" style="width:100%;justify-content:center;">Ingresar</button>
+    </div>
+  </div>
+
   <div class="toast-container" id="toast-container"></div>
-  <script src="/static/app.js?v=20261222-inspiratoria-v2"></script>
+  <script src="/static/app.js?v=20261222-inspiratoria-v3"></script>
 </body>
 </html>
