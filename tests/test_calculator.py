@@ -80,8 +80,8 @@ def test_api_crud_and_calculate():
         r = client.get("/api/catalogs")
         assert r.status_code == 200
         cats = r.json()
-        assert len(cats["facilitators"]) == 33
-        assert len(cats["audiovisual"]) == 52
+        assert len(cats["facilitators"]) == 41
+        assert len(cats["audiovisual"]) == 53
 
 
 def test_chilean_2027_math_and_public_share_security():
@@ -115,3 +115,20 @@ def test_chilean_2027_math_and_public_share_security():
         assert "variables" not in data
         assert "fijos" not in data
         assert "commissions" not in data
+
+
+def test_idempotent_seed_and_extended_catalogs():
+    from app.db import init_db, list_budgets, get_master_catalogs
+
+    init_db()
+    init_db()
+    budgets = list_budgets()
+    names = [b["name"] for b in budgets]
+    assert names.count("BCH | Maestros gui 2027 v1") == 1
+    assert names.count("Inspiratoria | Academia Liderazgo Ejecutivo 2027 (Plantilla)") == 1
+
+    cats = get_master_catalogs()
+    fac_codes = [x["code"] for x in cats["facilitators"]]
+    assert "FAC34" in fac_codes
+    assert "FAC41" in fac_codes
+    assert len(fac_codes) == len(set(fac_codes))
