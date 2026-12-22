@@ -64,12 +64,12 @@ function goToStep(step) {
 }
 
 function setupTheme() {
-  const saved = localStorage.getItem('vi_theme') || 'dark';
+  const saved = localStorage.getItem('vi_inspiratoria_theme') || 'light';
   document.documentElement.setAttribute('data-theme', saved);
   document.getElementById('btn-theme').addEventListener('click', () => {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
-    localStorage.setItem('vi_theme', next);
+    localStorage.setItem('vi_inspiratoria_theme', next);
   });
 }
 
@@ -342,7 +342,7 @@ function renderCockpit(c) {
     { val: c.fijos.uf, color: '#6e6d68', label: 'Fijos' },
     { val: c.reserva.uf, color: '#fbbf24', label: 'Reserva' },
     { val: c.costos_venta.uf, color: '#f87171', label: 'Comisiones' },
-    { val: c.margen_utilidad.uf, color: '#c9a96e', label: 'Utilidad' },
+    { val: c.margen_utilidad.uf, color: '#e85d3f', label: 'Utilidad' },
   ];
   let offset = 0;
   const circles = segs.map((s) => {
@@ -404,7 +404,8 @@ function renderProposal() {
     <div style="padding:10px 4px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--border);padding-bottom:16px;margin-bottom:16px;">
         <div>
-          <div class="micro" style="color:var(--gold);">Dossier Ejecutivo · Inspiratoria</div>
+          <img src="/static/logo-inspiratoria.png" alt="Inspiratoria" style="height:24px;width:auto;margin-bottom:6px;" />
+          <div class="micro" style="color:var(--accent);">Dossier Ejecutivo · Personas, aprendizaje y tecnología</div>
           <h2 class="serif" style="font-size:30px;margin:4px 0;">${currentBudget.name}</h2>
           <div style="color:var(--text-secondary);font-size:13px;">Cliente: <strong>${currentBudget.client || 'Por definir'}</strong> · ${currentBudget.participants} participantes · ${currentBudget.months} meses</div>
         </div>
