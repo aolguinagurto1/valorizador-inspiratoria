@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from app.catalogs import DEFAULT_MASTER_CATALOGS, get_default_bch_budget
+from app.seed_data import EXTRA_CATALOG_ITEMS, EXTRA_FACILITATORS, get_academia_liderazgo_2027_template
 
 SCHEMA_NAME = "valorizador_inspiratoria"
 
@@ -131,6 +132,50 @@ def init_db() -> None:
             )
             conn.execute(q, ("master", json.dumps(DEFAULT_MASTER_CATALOGS, ensure_ascii=False), now))
             conn.commit()
+
+        # Idempotent merge of extra master catalog items by code
+        crow_data = conn.execute("SELECT data_json FROM catalogs WHERE key = 'master'").fetchone()
+        if crow_data:
+            raw_json = crow_data["data_json"] if isinstance(crow_data, dict) else crow_data[0]
+            master = json.loads(raw_json)
+            changed = False
+            fac_codes = {x.get("code") for x in master.get("facilitators", [])}
+            for item in EXTRA_FACILITATORS:
+                if item["code"] not in fac_codes:
+                    master.setdefault("facilitators", []).append(item)
+                    fac_codes.add(item["code"])
+                    changed = True
+            for cat_key, items in EXTRA_CATALOG_ITEMS.items():
+                existing_codes = {x.get("code") for x in master.get(cat_key, [])}
+                for item in items:
+                    if item["code"] not in existing_codes:
+                        master.setdefault(cat_key, []).append(item)
+                        existing_codes.add(item["code"])
+                        changed = True
+            if changed:
+                now = datetime.now(timezone.utc).isoformat()
+                uq = (
+                    "UPDATE catalogs SET data_json = %s, updated_at = %s WHERE key = 'master'"
+                    if IS_POSTGRES
+                    else "UPDATE catalogs SET data_json = ?, updated_at = ? WHERE key = 'master'"
+                )
+                conn.execute(uq, (json.dumps(master, ensure_ascii=False), now))
+                conn.commit()
+
+        # Idempotent seed of second 2027 corporate template
+        tpl = get_academia_liderazgo_2027_template()
+        p = _ph()
+        exists_row = conn.execute(f"SELECT id FROM budgets WHERE name = {p}", (tpl["name"],)).fetchone()
+        if not exists_row:
+            now = datetime.now(timezone.utc).isoformat()
+            token = secrets.token_urlsafe(12)
+            iq = (
+                "INSERT INTO budgets (name, client, share_token, data_json, created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s)"
+                if IS_POSTGRES
+                else "INSERT INTO budgets (name, client, share_token, data_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+            )
+            conn.execute(iq, (tpl["name"], tpl["client"], token, json.dumps(tpl, ensure_ascii=False), now, now))
+            conn.commit()
     finally:
         conn.close()
 
@@ -143,7 +188,7 @@ def list_budgets() -> List[Dict[str, Any]]:
     conn = get_conn()
     try:
         rows = conn.execute(
-            "SELECT id, name, client, share_token, created_at, updated_at FROM budgets ORDER BY updated_at DESC"
+            "SELECT id, name, client, share_token, created_at, updated_at FROM budgets ORDER BY CASE WHEN name = 'BCH | Maestros gui 2027 v1' THEN 0 ELSE 1 END, updated_at DESC"
         ).fetchall()
         return [dict(r) for r in rows]
     finally:
