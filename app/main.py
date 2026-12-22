@@ -13,6 +13,7 @@ from app.db import (
     delete_budget,
     duplicate_budget,
     get_budget,
+    get_budget_by_share_token,
     get_master_catalogs,
     init_db,
     list_budgets,
@@ -44,6 +45,55 @@ def on_startup() -> None:
 @app.get("/api/health")
 def health() -> Dict[str, str]:
     return {"status": "ok", "app": "Valorizador Inspiratoria"}
+
+
+@app.get("/api/auth/status")
+def auth_status() -> Dict[str, bool]:
+    return {"required": bool(os.environ.get("APP_ACCESS_CODE", "").strip())}
+
+
+@app.post("/api/auth/verify")
+def auth_verify(payload: Dict[str, Any]) -> Dict[str, bool]:
+    expected = os.environ.get("APP_ACCESS_CODE", "").strip()
+    if not expected:
+        return {"ok": True}
+    if str(payload.get("code", "")).strip() == expected:
+        return {"ok": True}
+    raise HTTPException(status_code=401, detail="Código de acceso incorrecto")
+
+
+@app.get("/api/public/quotes/{share_token}")
+def api_public_quote(share_token: str):
+    b = get_budget_by_share_token(share_token)
+    if not b:
+        raise HTTPException(status_code=404, detail="Propuesta no encontrada")
+    d = b["data"]
+    calc = calculate_budget(d)
+    return {
+        "name": d.get("name", ""),
+        "client": d.get("client", ""),
+        "participants": d.get("participants", 1),
+        "months": d.get("months", 1),
+        "payment_milestones": d.get("payment_milestones", 1),
+        "billing_milestones": d.get("billing_milestones", "40% / 30% / 30%"),
+        "validity_days": d.get("validity_days", 30),
+        "contract_currency": d.get("contract_currency", "UF"),
+        "tax_regime": calc["tax_regime"],
+        "total_hours": calc["total_hours"],
+        "rates": d.get("rates", {}),
+        "precio_venta": calc["precio_venta"],
+        "iva": calc["iva"],
+        "precio_venta_con_iva": calc["precio_venta_con_iva"],
+        "costo_participante": calc["costo_participante"],
+        "sence_coverage_clp": calc["sence_coverage_clp"],
+        "chapters": {
+            "facilitadores": len(d.get("facilitators", [])),
+            "audiovisual": len(d.get("audiovisual", [])),
+            "materiales": len(d.get("materials", [])),
+            "informes": len(d.get("reports", [])),
+            "logistica": len(d.get("travel", [])) + len(d.get("catering", [])),
+        },
+    }
 
 
 @app.get("/api/catalogs")

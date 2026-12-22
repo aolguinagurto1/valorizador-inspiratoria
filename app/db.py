@@ -1,13 +1,23 @@
 import json
 import os
+import secrets
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from app.catalogs import DEFAULT_MASTER_CATALOGS, get_default_bch_budget
 
+SCHEMA_NAME = "valorizador_inspiratoria"
 
-def _resolve_db_path() -> str:
+
+def _get_pg_url() -> str:
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if url.startswith("postgres://") or url.startswith("postgresql://"):
+        return url
+    return ""
+
+
+def _resolve_sqlite_path() -> str:
     db_url = os.environ.get("DATABASE_URL", "").strip()
     if db_url.startswith("sqlite:///"):
         return db_url.replace("sqlite:///", "", 1)
@@ -16,91 +26,165 @@ def _resolve_db_path() -> str:
     return os.environ.get("SQLITE_PATH", "valorizador.db")
 
 
-DB_PATH = _resolve_db_path()
+IS_POSTGRES = bool(_get_pg_url())
 
 
-def get_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+def get_conn():
+    if IS_POSTGRES:
+        import psycopg
+        from psycopg.rows import dict_row
+        conn = psycopg.connect(_get_pg_url(), row_factory=dict_row)
+        conn.execute(f"SET search_path TO {SCHEMA_NAME}")
+        return conn
+    conn = sqlite3.connect(_resolve_sqlite_path())
     conn.row_factory = sqlite3.Row
     return conn
 
 
 def init_db() -> None:
+    if IS_POSTGRES:
+        import psycopg
+        with psycopg.connect(_get_pg_url()) as conn:
+            conn.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA_NAME}")
+            conn.execute(f"SET search_path TO {SCHEMA_NAME}")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS budgets (
+                    id SERIAL PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    client TEXT NOT NULL DEFAULT '',
+                    share_token TEXT UNIQUE,
+                    data_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS catalogs (
+                    key TEXT PRIMARY KEY,
+                    data_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.commit()
+    else:
+        conn = get_conn()
+        try:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS budgets (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    client TEXT NOT NULL DEFAULT '',
+                    share_token TEXT UNIQUE,
+                    data_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            # Idempotent migration for existing SQLite DBs without share_token
+            cols = [r["name"] for r in conn.execute("PRAGMA table_info(budgets)").fetchall()]
+            if "share_token" not in cols:
+                conn.execute("ALTER TABLE budgets ADD COLUMN share_token TEXT")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS catalogs (
+                    key TEXT PRIMARY KEY,
+                    data_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    # Seed if empty
     conn = get_conn()
     try:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS budgets (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                client TEXT NOT NULL DEFAULT '',
-                data_json TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS catalogs (
-                key TEXT PRIMARY KEY,
-                data_json TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            )
-            """
-        )
-        conn.commit()
-
-        # Seed default BCH budget if empty
-        count = conn.execute("SELECT COUNT(*) FROM budgets").fetchone()[0]
+        row = conn.execute("SELECT COUNT(*) AS cnt FROM budgets").fetchone()
+        count = row["cnt"] if isinstance(row, dict) else row[0]
         if count == 0:
             now = datetime.now(timezone.utc).isoformat()
             bch = get_default_bch_budget()
-            conn.execute(
-                "INSERT INTO budgets (name, client, data_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-                (bch["name"], bch["client"], json.dumps(bch, ensure_ascii=False), now, now),
+            token = secrets.token_urlsafe(12)
+            q = (
+                "INSERT INTO budgets (name, client, share_token, data_json, created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s)"
+                if IS_POSTGRES
+                else "INSERT INTO budgets (name, client, share_token, data_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
             )
+            conn.execute(q, (bch["name"], bch["client"], token, json.dumps(bch, ensure_ascii=False), now, now))
             conn.commit()
 
-        # Seed master catalogs if empty
-        cat_count = conn.execute("SELECT COUNT(*) FROM catalogs").fetchone()[0]
+        crow = conn.execute("SELECT COUNT(*) AS cnt FROM catalogs").fetchone()
+        cat_count = crow["cnt"] if isinstance(crow, dict) else crow[0]
         if cat_count == 0:
             now = datetime.now(timezone.utc).isoformat()
-            conn.execute(
-                "INSERT INTO catalogs (key, data_json, updated_at) VALUES (?, ?, ?)",
-                ("master", json.dumps(DEFAULT_MASTER_CATALOGS, ensure_ascii=False), now),
+            q = (
+                "INSERT INTO catalogs (key, data_json, updated_at) VALUES (%s, %s, %s)"
+                if IS_POSTGRES
+                else "INSERT INTO catalogs (key, data_json, updated_at) VALUES (?, ?, ?)"
             )
+            conn.execute(q, ("master", json.dumps(DEFAULT_MASTER_CATALOGS, ensure_ascii=False), now))
             conn.commit()
     finally:
         conn.close()
+
+
+def _ph() -> str:
+    return "%s" if IS_POSTGRES else "?"
 
 
 def list_budgets() -> List[Dict[str, Any]]:
     conn = get_conn()
     try:
         rows = conn.execute(
-            "SELECT id, name, client, created_at, updated_at FROM budgets ORDER BY updated_at DESC"
+            "SELECT id, name, client, share_token, created_at, updated_at FROM budgets ORDER BY updated_at DESC"
         ).fetchall()
         return [dict(r) for r in rows]
     finally:
         conn.close()
 
 
+def _row_to_budget(row: Any) -> Optional[Dict[str, Any]]:
+    if not row:
+        return None
+    r = dict(row)
+    return {
+        "id": r["id"],
+        "name": r["name"],
+        "client": r["client"],
+        "share_token": r.get("share_token") or "",
+        "created_at": r["created_at"],
+        "updated_at": r["updated_at"],
+        "data": json.loads(r["data_json"]),
+    }
+
+
 def get_budget(budget_id: int) -> Optional[Dict[str, Any]]:
     conn = get_conn()
     try:
-        row = conn.execute("SELECT * FROM budgets WHERE id = ?", (budget_id,)).fetchone()
-        if not row:
-            return None
-        data = json.loads(row["data_json"])
-        return {
-            "id": row["id"],
-            "name": row["name"],
-            "client": row["client"],
-            "created_at": row["created_at"],
-            "updated_at": row["updated_at"],
-            "data": data,
-        }
+        row = conn.execute(f"SELECT * FROM budgets WHERE id = {_ph()}", (budget_id,)).fetchone()
+        b = _row_to_budget(row)
+        if b and not b["share_token"]:
+            token = secrets.token_urlsafe(12)
+            conn.execute(f"UPDATE budgets SET share_token = {_ph()} WHERE id = {_ph()}", (token, budget_id))
+            conn.commit()
+            b["share_token"] = token
+        return b
+    finally:
+        conn.close()
+
+
+def get_budget_by_share_token(token: str) -> Optional[Dict[str, Any]]:
+    conn = get_conn()
+    try:
+        row = conn.execute(f"SELECT * FROM budgets WHERE share_token = {_ph()}", (token,)).fetchone()
+        return _row_to_budget(row)
     finally:
         conn.close()
 
@@ -111,12 +195,23 @@ def create_budget(data: Dict[str, Any]) -> Dict[str, Any]:
         now = datetime.now(timezone.utc).isoformat()
         name = data.get("name", "Nuevo Presupuesto")
         client = data.get("client", "")
-        cur = conn.execute(
-            "INSERT INTO budgets (name, client, data_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-            (name, client, json.dumps(data, ensure_ascii=False), now, now),
-        )
-        conn.commit()
-        return get_budget(cur.lastrowid)  # type: ignore
+        token = secrets.token_urlsafe(12)
+        p = _ph()
+        if IS_POSTGRES:
+            row = conn.execute(
+                f"INSERT INTO budgets (name, client, share_token, data_json, created_at, updated_at) VALUES ({p}, {p}, {p}, {p}, {p}, {p}) RETURNING id",
+                (name, client, token, json.dumps(data, ensure_ascii=False), now, now),
+            ).fetchone()
+            conn.commit()
+            new_id = row["id"]
+        else:
+            cur = conn.execute(
+                f"INSERT INTO budgets (name, client, share_token, data_json, created_at, updated_at) VALUES ({p}, {p}, {p}, {p}, {p}, {p})",
+                (name, client, token, json.dumps(data, ensure_ascii=False), now, now),
+            )
+            conn.commit()
+            new_id = cur.lastrowid
+        return get_budget(new_id)  # type: ignore
     finally:
         conn.close()
 
@@ -127,8 +222,9 @@ def update_budget(budget_id: int, data: Dict[str, Any]) -> Optional[Dict[str, An
         now = datetime.now(timezone.utc).isoformat()
         name = data.get("name", "Presupuesto")
         client = data.get("client", "")
+        p = _ph()
         cur = conn.execute(
-            "UPDATE budgets SET name = ?, client = ?, data_json = ?, updated_at = ? WHERE id = ?",
+            f"UPDATE budgets SET name = {p}, client = {p}, data_json = {p}, updated_at = {p} WHERE id = {p}",
             (name, client, json.dumps(data, ensure_ascii=False), now, budget_id),
         )
         conn.commit()
@@ -151,7 +247,7 @@ def duplicate_budget(budget_id: int) -> Optional[Dict[str, Any]]:
 def delete_budget(budget_id: int) -> bool:
     conn = get_conn()
     try:
-        cur = conn.execute("DELETE FROM budgets WHERE id = ?", (budget_id,))
+        cur = conn.execute(f"DELETE FROM budgets WHERE id = {_ph()}", (budget_id,))
         conn.commit()
         return cur.rowcount > 0
     finally:
@@ -173,10 +269,17 @@ def update_master_catalogs(data: Dict[str, Any]) -> Dict[str, Any]:
     conn = get_conn()
     try:
         now = datetime.now(timezone.utc).isoformat()
-        conn.execute(
-            "INSERT OR REPLACE INTO catalogs (key, data_json, updated_at) VALUES (?, ?, ?)",
-            ("master", json.dumps(data, ensure_ascii=False), now),
-        )
+        p = _ph()
+        if IS_POSTGRES:
+            conn.execute(
+                f"INSERT INTO catalogs (key, data_json, updated_at) VALUES ('master', {p}, {p}) ON CONFLICT (key) DO UPDATE SET data_json = EXCLUDED.data_json, updated_at = EXCLUDED.updated_at",
+                (json.dumps(data, ensure_ascii=False), now),
+            )
+        else:
+            conn.execute(
+                f"INSERT OR REPLACE INTO catalogs (key, data_json, updated_at) VALUES ('master', {p}, {p})",
+                (json.dumps(data, ensure_ascii=False), now),
+            )
         conn.commit()
         return data
     finally:

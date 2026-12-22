@@ -82,3 +82,36 @@ def test_api_crud_and_calculate():
         cats = r.json()
         assert len(cats["facilitators"]) == 33
         assert len(cats["audiovisual"]) == 52
+
+
+def test_chilean_2027_math_and_public_share_security():
+    base = get_default_bch_budget()
+
+    # 1. CLP inflation adjustment
+    b_inf = dict(base, clp_inflation_pct=10.0)
+    res_inf = calculate_budget(b_inf)
+    assert res_inf["variables"]["uf"] > 255.9177
+
+    # 2. Gross margin mode
+    b_gm = dict(base, margin_mode="gross_margin", markup=0.35)
+    res_gm = calculate_budget(b_gm)
+    assert res_gm["precio_neto"]["uf"] > 0
+
+    # 3. Execution year 2027 -> 16% BH retention & Afecto IVA 19%
+    b_iva = dict(base, execution_year=2027, tax_regime="afecto_iva")
+    res_iva = calculate_budget(b_iva)
+    assert res_iva["bh_retention_rate"] == 0.16
+    assert abs(res_iva["precio_venta_con_iva"]["uf"] - res_iva["precio_venta"]["uf"] * 1.19) < 1e-3
+
+    # 4. Public share endpoint never exposes internal costs or margins
+    with TestClient(app) as client:
+        budgets = client.get("/api/budgets").json()
+        token = budgets[0]["share_token"]
+        pub = client.get(f"/api/public/quotes/{token}")
+        assert pub.status_code == 200
+        data = pub.json()
+        assert "precio_venta" in data
+        assert "margen_utilidad" not in data
+        assert "variables" not in data
+        assert "fijos" not in data
+        assert "commissions" not in data
