@@ -4,10 +4,10 @@ let masterCatalogs = null;
 let lastCalc = null;
 let activeStep = 1;
 let heroCurrency = 'uf';
-let isDirty = false;
-let avFilters = { videos: '', subtitulos: '' };
 let selectedBlueprint = 'formativo';
 let proposalMode = 'cliente';
+let drawerType = null;
+let lastHeroVal = 0;
 
 const fmtUF = (v) => `${Number(v || 0).toLocaleString('es-CL', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} UF`;
 const fmtCLP = (v) => `$${Number(v || 0).toLocaleString('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} CLP`;
@@ -20,6 +20,20 @@ function fmtHero(obj) {
   return fmtUF(obj.uf);
 }
 
+function animateOdometer(el, targetVal, formatter) {
+  const startVal = lastHeroVal || targetVal;
+  lastHeroVal = targetVal;
+  const start = performance.now();
+  const dur = 280;
+  function frame(now) {
+    const t = Math.min(1, (now - start) / dur);
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = formatter(startVal + (targetVal - startVal) * eased);
+    if (t < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
 function showToast(msg) {
   const c = document.getElementById('toast-container');
   const t = document.createElement('div');
@@ -30,7 +44,6 @@ function showToast(msg) {
 }
 
 function setDirty(dirty) {
-  isDirty = dirty;
   const pill = document.getElementById('save-status');
   pill.className = dirty ? 'status-pill dirty' : 'status-pill';
   pill.innerHTML = `<span class="status-dot"></span><span>${dirty ? 'Cambios sin guardar' : 'Guardado'}</span>`;
@@ -44,14 +57,14 @@ async function api(url, opts = {}) {
 
 function goToStep(step) {
   activeStep = Math.max(1, Math.min(7, Number(step)));
-  document.querySelectorAll('#steps-nav .nav-item').forEach((b) => b.classList.toggle('active', Number(b.dataset.step) === activeStep));
+  document.querySelectorAll('#steps-nav .chapter-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.step) === activeStep));
   document.querySelectorAll('.step-panel').forEach((p) => p.classList.toggle('active', Number(p.dataset.step) === activeStep));
   document.getElementById('btn-prev-step').disabled = activeStep === 1;
   document.getElementById('btn-next-step').disabled = activeStep === 7;
 }
 
 function setupTheme() {
-  const saved = localStorage.getItem('vi_theme') || 'light';
+  const saved = localStorage.getItem('vi_theme') || 'dark';
   document.documentElement.setAttribute('data-theme', saved);
   document.getElementById('btn-theme').addEventListener('click', () => {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
@@ -60,47 +73,50 @@ function setupTheme() {
   });
 }
 
-function renderQuickPills() {
-  const facQ = (document.getElementById('fac-search').value || '').toLowerCase();
-  const facItems = masterCatalogs.facilitators.filter((x) => `${x.code} ${x.name}`.toLowerCase().includes(facQ));
-  document.getElementById('fac-pills').innerHTML = facItems
-    .map((x) => `<button class="pill-btn" data-add-fac="${x.code}"><span>+ ${x.code} ${x.name}</span><span class="pill-price">${x.uf} UF</span></button>`)
-    .join('');
+function renderBlueprintStage(c) {
+  document.getElementById('stage-title').textContent = currentBudget.name || 'Colección sin título';
+  const factorPct = Math.round((c.class_factor || 0.75) * 100);
+  document.getElementById('stage-class-emblem').textContent = `CLASE ${c.project_class} · ${factorPct}%`;
 
-  const avItems = masterCatalogs.audiovisual.filter((x) => {
-    if (avFilters.videos && x.videos !== avFilters.videos) return false;
-    if (avFilters.subtitulos && x.subtitulos !== avFilters.subtitulos) return false;
-    return true;
-  }).slice(0, 16);
-  document.getElementById('av-pills').innerHTML = avItems
-    .map((x) => `<button class="pill-btn" data-add-av="${x.code}"><span>+ ${x.code} ${x.videos} ${x.subtitulos} (${x.duracion})</span><span class="pill-price">${fmtCLP(x.clp)}</span></button>`)
-    .join('');
+  const months = Math.max(1, Math.min(12, Math.round(currentBudget.months || 6)));
+  const svg = document.getElementById('blueprint-svg');
+  const laneW = 700 / months;
+  let lanes = '';
+  for (let i = 0; i < months; i++) {
+    const x = 30 + i * laneW;
+    lanes += `<line x1="${x}" y1="18" x2="${x}" y2="86" stroke="var(--border)" stroke-dasharray="3 3" />`;
+    lanes += `<text x="${x + laneW / 2}" y="102" fill="var(--muted)" font-size="9.5" font-family="JetBrains Mono" text-anchor="middle">M${i + 1}</text>`;
+  }
 
-  document.getElementById('av-extra-pills').innerHTML = masterCatalogs.audiovisual_extras
-    .map((x) => `<button class="pill-btn" data-add-av-extra="${x.code}">+ ${x.name} <span class="pill-price">${fmtCLP(x.clp)}</span></button>`)
-    .join('');
+  // Nodes for Facilitators, AV, Reports/Travel
+  let nodes = '';
+  const facCount = Math.min(16, currentBudget.facilitators.length);
+  for (let i = 0; i < facCount; i++) {
+    const cx = 45 + (i * (670 / Math.max(1, facCount)));
+    nodes += `<circle cx="${cx}" cy="36" r="5" fill="var(--gold)" opacity="0.9" />`;
+  }
+  const avCount = Math.min(10, currentBudget.audiovisual.length);
+  for (let i = 0; i < avCount; i++) {
+    const cx = 60 + (i * (640 / Math.max(1, avCount)));
+    nodes += `<rect x="${cx - 5}" y="52" width="10" height="10" rx="2" fill="var(--accent)" opacity="0.9" />`;
+  }
+  const logCount = Math.min(8, currentBudget.reports.length + currentBudget.travel.length);
+  for (let i = 0; i < logCount; i++) {
+    const cx = 80 + (i * (600 / Math.max(1, logCount)));
+    nodes += `<polygon points="${cx},68 ${cx + 5},76 ${cx - 5},76" fill="var(--text-secondary)" opacity="0.85" />`;
+  }
 
-  const matQ = (document.getElementById('mat-search').value || '').toLowerCase();
-  const matItems = masterCatalogs.materials.filter((x) => `${x.code} ${x.name}`.toLowerCase().includes(matQ));
-  document.getElementById('mat-pills').innerHTML = matItems
-    .map((x) => `<button class="pill-btn" data-add-mat="${x.code}"><span>+ ${x.name}</span><span class="pill-price">${fmtCLP(x.clp)}</span></button>`)
-    .join('');
-
-  document.getElementById('rep-pills').innerHTML = masterCatalogs.reports
-    .map((x) => `<button class="pill-btn" data-add-rep="${x.code}"><span>+ ${x.name}</span><span class="pill-price">${fmtCLP(x.clp)}</span></button>`)
-    .join('');
-  document.getElementById('trv-pills').innerHTML = masterCatalogs.travel
-    .map((x) => `<button class="pill-btn" data-add-trv="${x.code}"><span>+ ${x.name}</span><span class="pill-price">${fmtCLP(x.clp)}</span></button>`)
-    .join('');
-  document.getElementById('cat-pills').innerHTML = masterCatalogs.catering
-    .map((x) => `<button class="pill-btn" data-add-cat="${x.code}"><span>+ ${x.name}</span><span class="pill-price">${fmtCLP(x.clp)}</span></button>`)
-    .join('');
+  svg.innerHTML = `
+    <line x1="30" y1="36" x2="730" y2="36" stroke="var(--border)" stroke-width="1.5" />
+    <line x1="30" y1="57" x2="730" y2="57" stroke="var(--border)" stroke-width="1.5" />
+    <line x1="30" y1="74" x2="730" y2="74" stroke="var(--border)" stroke-width="1.5" />
+    ${lanes}
+    ${nodes}
+  `;
 }
 
 function taxSelectHTML(selected) {
-  return masterCatalogs.tax_options
-    .map((t) => `<option value="${t.id}" ${t.id === selected ? 'selected' : ''}>${t.label}</option>`)
-    .join('');
+  return masterCatalogs.tax_options.map((t) => `<option value="${t.id}" ${t.id === selected ? 'selected' : ''}>${t.label}</option>`).join('');
 }
 
 function renderLineList(containerId, listKey, isUF, emptyMsg) {
@@ -109,20 +125,14 @@ function renderLineList(containerId, listKey, isUF, emptyMsg) {
   const priceKey = isUF ? 'uf' : 'clp';
 
   if (items.length === 0) {
-    container.innerHTML = `
-      <div class="empty-state">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:0.5;margin-bottom:6px;">
-          <rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 12h6M12 9v6"/>
-        </svg>
-        <div style="font-size:12.5px;">${emptyMsg}</div>
-      </div>`;
+    container.innerHTML = `<div class="empty-state"><div style="font-size:12.5px;">${emptyMsg}</div></div>`;
     return;
   }
 
   container.innerHTML = items.map((it, idx) => {
     const sub = Number(it[priceKey] || 0) * Number(it.qty || 0);
     return `
-      <div class="line-card">
+      <div class="spec-card">
         <input type="text" value="${it.code || ''}" data-key="${listKey}" data-idx="${idx}" data-field="code" class="mono" />
         <input type="text" value="${it.name || ''}" data-key="${listKey}" data-idx="${idx}" data-field="name" />
         <input type="number" step="any" value="${it[priceKey] || 0}" data-key="${listKey}" data-idx="${idx}" data-field="${priceKey}" class="mono" />
@@ -131,7 +141,7 @@ function renderLineList(containerId, listKey, isUF, emptyMsg) {
           <input type="number" step="any" value="${it.qty || 1}" data-key="${listKey}" data-idx="${idx}" data-field="qty" class="mono" />
           <button type="button" data-step-qty="1" data-key="${listKey}" data-idx="${idx}">+</button>
         </div>
-        <select data-key="${listKey}" data-idx="${idx}" data-field="tax">${taxSelectHTML(it.tax || 'EXENTA')}</select>
+        <select class="internal-only" data-key="${listKey}" data-idx="${idx}" data-field="tax">${taxSelectHTML(it.tax || 'EXENTA')}</select>
         <div class="mono" style="text-align:right;font-weight:600;">${isUF ? fmtUF(sub) : fmtCLP(sub)}</div>
         <button class="btn btn-danger btn-sm no-print" data-del="${listKey}" data-idx="${idx}">✕</button>
       </div>
@@ -166,18 +176,66 @@ function renderLineList(containerId, listKey, isUF, emptyMsg) {
 }
 
 function renderAllLists() {
-  renderLineList('fac-list', 'facilitators', true, 'Sin facilitadores cargados. Usa la calculadora o las píldoras rápidas arriba.');
-  renderLineList('av-list', 'audiovisual', false, 'Sin producción audiovisual (0 CLP). Agrega un paquete AV o extra si aplica.');
+  renderLineList('fac-list', 'facilitators', true, 'Sin facilitadores. Abre el catálogo FAC para equipar el programa.');
+  renderLineList('av-list', 'audiovisual', false, 'Sin producción audiovisual (0 CLP).');
   renderLineList('mat-list', 'materials', false, 'Sin materiales cargados (0 CLP).');
   renderLineList('rep-list', 'reports', false, 'Sin informes cargados (0 CLP).');
   renderLineList('trv-list', 'travel', false, 'Sin viajes cargados (0 CLP).');
   renderLineList('cat-list', 'catering', false, 'Sin catering cargado (0 CLP).');
 
-  document.getElementById('nav-sub-2').textContent = `${currentBudget.facilitators.length} ítems`;
-  document.getElementById('nav-sub-3').textContent = `${currentBudget.audiovisual.length} ítems`;
-  document.getElementById('nav-sub-4').textContent = `${currentBudget.materials.length} ítems`;
-  document.getElementById('nav-sub-5').textContent = `${currentBudget.reports.length} ítems`;
-  document.getElementById('nav-sub-6').textContent = `${currentBudget.travel.length + currentBudget.catering.length} ítems`;
+  document.getElementById('nav-sub-2').textContent = currentBudget.facilitators.length;
+  document.getElementById('nav-sub-3').textContent = currentBudget.audiovisual.length;
+  document.getElementById('nav-sub-4').textContent = currentBudget.materials.length;
+  document.getElementById('nav-sub-5').textContent = currentBudget.reports.length;
+  document.getElementById('nav-sub-6').textContent = currentBudget.travel.length + currentBudget.catering.length;
+}
+
+function openDrawer(type) {
+  drawerType = type;
+  const titles = {
+    facilitators: 'Catálogo Facilitadores (FAC01–FAC33)',
+    audiovisual: 'Catálogo Audiovisual (AV01–AV52)',
+    materials: 'Catálogo Materiales',
+    reports: 'Catálogo Informes',
+    travel: 'Packs de Viajes',
+    catering: 'Catálogo Catering',
+  };
+  document.getElementById('drawer-title').textContent = titles[type] || 'Catálogo';
+  document.getElementById('drawer-search').value = '';
+  renderDrawerList();
+  document.getElementById('catalog-drawer').classList.add('open');
+}
+
+function renderDrawerList() {
+  const q = (document.getElementById('drawer-search').value || '').toLowerCase();
+  const isUF = drawerType === 'facilitators';
+  let items = masterCatalogs[drawerType] || [];
+  if (drawerType === 'audiovisual') items = [...items, ...(masterCatalogs.audiovisual_extras || [])];
+  const filtered = items.filter((x) => `${x.code} ${x.name}`.toLowerCase().includes(q));
+  document.getElementById('drawer-list').innerHTML = filtered.map((x) => `
+    <div class="drawer-item" data-pick-code="${x.code}">
+      <div>
+        <div style="font-weight:600;font-size:13px;"><span class="mono" style="color:var(--gold);">${x.code}</span> · ${x.name}</div>
+      </div>
+      <div class="mono" style="font-weight:700;font-size:12px;color:var(--gold);">${isUF ? `${x.uf} UF` : fmtCLP(x.clp)}</div>
+    </div>
+  `).join('');
+
+  document.querySelectorAll('.drawer-item').forEach((el) => {
+    el.addEventListener('click', () => {
+      const code = el.dataset.pickCode;
+      const it = filtered.find((x) => x.code === code);
+      if (!it) return;
+      if (drawerType === 'facilitators') currentBudget.facilitators.push({ code: it.code, name: it.name, uf: it.uf, qty: 1, tax: 'BH_14_5' });
+      else if (drawerType === 'audiovisual') currentBudget.audiovisual.push({ code: it.code, name: it.name, clp: it.clp, qty: 1, tax: 'FACTURA_19' });
+      else if (drawerType === 'materials') currentBudget.materials.push({ code: it.code, name: it.name, clp: it.clp, qty: currentBudget.participants || 1, tax: 'FACTURA_19' });
+      else if (drawerType === 'reports') currentBudget.reports.push({ code: it.code, name: it.name, clp: it.clp, qty: 1, tax: 'FACTURA_19' });
+      else if (drawerType === 'travel') currentBudget.travel.push({ code: it.code, name: it.name, clp: it.clp, qty: 1, tax: 'EXENTA' });
+      else if (drawerType === 'catering') currentBudget.catering.push({ code: it.code, name: it.name, clp: it.clp, qty: 1, tax: 'FACTURA_19' });
+      setDirty(true); renderAllLists(); recalc();
+      showToast(`Agregado: ${it.name}`);
+    });
+  });
 }
 
 function syncSlider(numId, rangeId, val) {
@@ -260,6 +318,7 @@ async function recalc() {
   readFormToBudget();
   lastCalc = await api('/api/calculate', { method: 'POST', body: JSON.stringify(currentBudget) });
   renderCockpit(lastCalc);
+  renderBlueprintStage(lastCalc);
   renderDealHealth(lastCalc);
 }
 
@@ -267,59 +326,58 @@ function renderDealHealth(c) {
   const hasMeta = Boolean(currentBudget.name && currentBudget.client);
   const hasFac = currentBudget.facilitators.length > 0;
   const margin = c.margen_utilidad.pct_precio_venta;
-  const marginCls = margin >= 25 ? 'health-ok' : (margin >= 15 ? 'health-warn' : 'health-bad');
+  const dot = (ok) => `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${ok ? 'var(--accent)' : 'var(--warning)'};margin-right:7px;"></span>`;
   document.getElementById('deal-health').innerHTML = `
-    <div class="health-item"><span class="health-dot ${hasMeta ? 'health-ok' : 'health-warn'}"></span><span>Cliente y proyecto definidos</span></div>
-    <div class="health-item"><span class="health-dot ${hasFac ? 'health-ok' : 'health-warn'}"></span><span>Facilitadores (${currentBudget.facilitators.length} ítems)</span></div>
-    <div class="health-item"><span class="health-dot ${marginCls}"></span><span>Margen: <strong class="mono">${margin}%</strong></span></div>
+    <div style="padding:3px 0;">${dot(hasMeta)}Cliente y proyecto</div>
+    <div style="padding:3px 0;">${dot(hasFac)}Facilitadores (${currentBudget.facilitators.length})</div>
+    <div style="padding:3px 0;">${dot(margin >= 25)}Margen: <strong class="mono">${margin}%</strong></div>
   `;
-  document.getElementById('nav-sub-7').textContent = `Clase ${c.project_class}`;
+  document.getElementById('nav-sub-7').textContent = `C-${c.project_class}`;
 }
 
 function renderCockpit(c) {
   const total = Math.max(c.precio_venta.uf, 0.0001);
   const segs = [
-    { val: c.variables.uf, color: '#5e6ad2', label: 'Variables' },
-    { val: c.fijos.uf, color: '#8b5cf6', label: 'Fijos' },
-    { val: c.reserva.uf, color: '#f59e0b', label: 'Reserva' },
-    { val: c.costos_venta.uf, color: '#ec4899', label: 'Comisiones' },
-    { val: c.margen_utilidad.uf, color: '#10b981', label: 'Utilidad' },
+    { val: c.variables.uf, color: '#a8a6a0', label: 'Variables' },
+    { val: c.fijos.uf, color: '#6e6d68', label: 'Fijos' },
+    { val: c.reserva.uf, color: '#fbbf24', label: 'Reserva' },
+    { val: c.costos_venta.uf, color: '#f87171', label: 'Comisiones' },
+    { val: c.margen_utilidad.uf, color: '#c9a96e', label: 'Utilidad' },
   ];
   let offset = 0;
   const circles = segs.map((s) => {
     const pct = Math.max(0, (s.val / total) * 100);
-    const dash = `${pct} ${100 - pct}`;
-    const el = `<circle r="15.915" cx="20" cy="20" fill="transparent" stroke="${s.color}" stroke-width="5.5" stroke-dasharray="${dash}" stroke-dashoffset="${-offset}" />`;
+    const el = `<circle r="15.915" cx="20" cy="20" fill="transparent" stroke="${s.color}" stroke-width="5" stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${-offset}" />`;
     offset += pct;
     return el;
   }).join('');
 
   document.getElementById('live-cockpit').innerHTML = `
     <div class="hero-kpi">
-      <div class="hero-label">Precio de Venta Total</div>
-      <div class="hero-value mono">${fmtHero(c.precio_venta)}</div>
+      <div class="micro">Inversión Total del Programa</div>
+      <div class="hero-value mono" id="hero-odometer">${fmtHero(c.precio_venta)}</div>
       <div class="hero-eq mono">${fmtUF(c.precio_venta.uf)} · ${fmtCLP(c.precio_venta.clp)} · ${fmtUSD(c.precio_venta.usd)}</div>
     </div>
 
     <div class="kpi-mini-grid">
       <div class="kpi-mini">
-        <div class="kpi-mini-label">Costo / Participante (${currentBudget.participants})</div>
+        <div class="micro">Por Participante (${currentBudget.participants})</div>
         <div class="kpi-mini-val mono">${fmtHero(c.costo_participante)}</div>
       </div>
-      <div class="kpi-mini">
-        <div class="kpi-mini-label">Margen Utilidad</div>
-        <div class="kpi-mini-val mono" style="color:var(--accent);">${c.margen_utilidad.pct_precio_venta}% (${fmtUF(c.margen_utilidad.uf)})</div>
+      <div class="kpi-mini internal-only">
+        <div class="micro">Margen Utilidad</div>
+        <div class="kpi-mini-val mono" style="color:var(--gold);">${c.margen_utilidad.pct_precio_venta}%</div>
       </div>
     </div>
 
-    <div style="display:flex;align-items:center;gap:14px;padding:6px 0;">
-      <svg width="78" height="78" viewBox="0 0 40 40" style="transform:rotate(-90deg);flex-shrink:0;">${circles}</svg>
+    <div class="internal-only" style="display:flex;align-items:center;gap:14px;padding:6px 0;">
+      <svg width="74" height="74" viewBox="0 0 40 40" style="transform:rotate(-90deg);flex-shrink:0;">${circles}</svg>
       <div style="display:flex;flex-direction:column;gap:3px;font-size:11.5px;flex:1;">
-        ${segs.map((s) => `<div style="display:flex;justify-content:space-between;"><span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${s.color};margin-right:5px;"></span>${s.label}</span><span class="mono">${((s.val / total) * 100).toFixed(1)}%</span></div>`).join('')}
+        ${segs.map((s) => `<div style="display:flex;justify-content:space-between;"><span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${s.color};margin-right:6px;"></span>${s.label}</span><span class="mono">${((s.val / total) * 100).toFixed(1)}%</span></div>`).join('')}
       </div>
     </div>
 
-    <div>
+    <div class="internal-only">
       <div class="summary-line"><span>Variables</span><span class="mono">${fmtHero(c.variables)}</span></div>
       <div class="summary-line"><span>Reserva (${(currentBudget.reserve_rate * 100).toFixed(0)}%)</span><span class="mono">${fmtHero(c.reserva)}</span></div>
       <div class="summary-line"><span>Fijos (Clase ${c.project_class})</span><span class="mono">${fmtHero(c.fijos)}</span></div>
@@ -327,11 +385,16 @@ function renderCockpit(c) {
       <div class="summary-line"><span>Comisiones (${(c.total_comm_rate * 100).toFixed(2)}%)</span><span class="mono">${fmtHero(c.costos_venta)}</span></div>
     </div>
 
-    <div style="font-size:11.5px;color:var(--muted);background:var(--bg-subtle);padding:10px;border-radius:8px;">
+    <div class="internal-only" style="font-size:11.5px;color:var(--muted);background:var(--bg-subtle);padding:10px;border-radius:10px;">
       <div><strong>Venta / hito (${currentBudget.payment_milestones}):</strong> <span class="mono">${fmtCLP(c.commissions_detail.venta_por_hito_clp)}</span></div>
       <div><strong>Operación / mes (${currentBudget.months}m):</strong> <span class="mono">${fmtCLP(c.commissions_detail.ops_por_mes_clp)}</span></div>
     </div>
   `;
+
+  const heroEl = document.getElementById('hero-odometer');
+  const targetNum = heroCurrency === 'clp' ? c.precio_venta.clp : (heroCurrency === 'usd' ? c.precio_venta.usd : c.precio_venta.uf);
+  const fn = heroCurrency === 'clp' ? fmtCLP : (heroCurrency === 'usd' ? fmtUSD : fmtUF);
+  animateOdometer(heroEl, targetNum, fn);
 }
 
 function renderProposal() {
@@ -339,30 +402,31 @@ function renderProposal() {
   const isComite = proposalMode === 'comite';
   document.getElementById('proposal-body').innerHTML = `
     <div style="padding:10px 4px;">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--border);padding-bottom:12px;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--border);padding-bottom:16px;margin-bottom:16px;">
         <div>
-          <h2 style="margin:0;">${currentBudget.name}</h2>
-          <div style="color:var(--muted);font-size:13px;">Cliente: <strong>${currentBudget.client || 'Por definir'}</strong> · ${currentBudget.participants} participantes · ${currentBudget.months} meses</div>
+          <div class="micro" style="color:var(--gold);">Dossier Ejecutivo · Inspiratoria</div>
+          <h2 class="serif" style="font-size:30px;margin:4px 0;">${currentBudget.name}</h2>
+          <div style="color:var(--text-secondary);font-size:13px;">Cliente: <strong>${currentBudget.client || 'Por definir'}</strong> · ${currentBudget.participants} participantes · ${currentBudget.months} meses</div>
         </div>
         <div style="text-align:right;">
-          <div style="font-size:11px;color:var(--muted);text-transform:uppercase;">Inversión Total</div>
-          <div class="mono" style="font-size:22px;font-weight:800;color:var(--primary);">${fmtUF(c.precio_venta.uf)}</div>
+          <div class="micro">Inversión Total</div>
+          <div class="mono" style="font-size:24px;font-weight:700;color:var(--gold);">${fmtUF(c.precio_venta.uf)}</div>
           <div class="mono" style="font-size:12px;color:var(--muted);">${fmtCLP(c.precio_venta.clp)} · ${fmtUSD(c.precio_venta.usd)}</div>
         </div>
       </div>
-      <div class="grid-3" style="margin-bottom:14px;">
-        <div class="kpi-mini"><div class="kpi-mini-label">Inversión / Participante</div><div class="kpi-mini-val mono">${fmtUF(c.costo_participante.uf)}</div></div>
-        <div class="kpi-mini"><div class="kpi-mini-label">Hitos de Pago</div><div class="kpi-mini-val mono">${currentBudget.payment_milestones} cuotas</div></div>
-        <div class="kpi-mini"><div class="kpi-mini-label">${isComite ? 'Margen Utilidad' : 'Valor Cuota Estimada'}</div><div class="kpi-mini-val mono">${isComite ? `${c.margen_utilidad.pct_precio_venta}% (${fmtUF(c.margen_utilidad.uf)})` : fmtUF(c.precio_venta.uf / currentBudget.payment_milestones)}</div></div>
+      <div class="grid-3" style="margin-bottom:16px;">
+        <div class="kpi-mini"><div class="micro">Por Participante</div><div class="kpi-mini-val mono">${fmtUF(c.costo_participante.uf)}</div></div>
+        <div class="kpi-mini"><div class="micro">Hitos de Pago</div><div class="kpi-mini-val mono">${currentBudget.payment_milestones} cuotas</div></div>
+        <div class="kpi-mini"><div class="micro">${isComite ? 'Margen Utilidad' : 'Cuota Estimada'}</div><div class="kpi-mini-val mono">${isComite ? `${c.margen_utilidad.pct_precio_venta}%` : fmtUF(c.precio_venta.uf / currentBudget.payment_milestones)}</div></div>
       </div>
       ${isComite ? `
-        <h4>Desglose Interno (Comité)</h4>
-        <div class="summary-line"><span>Costos Variables</span><span class="mono">${fmtUF(c.variables.uf)}</span></div>
-        <div class="summary-line"><span>Reserva (${(currentBudget.reserve_rate * 100).toFixed(0)}%)</span><span class="mono">${fmtUF(c.reserva.uf)}</span></div>
-        <div class="summary-line"><span>Costos Fijos (Clase ${c.project_class})</span><span class="mono">${fmtUF(c.fijos.uf)}</span></div>
+        <div class="micro" style="margin-bottom:8px;">Desglose Comité Interno</div>
+        <div class="summary-line"><span>Variables</span><span class="mono">${fmtUF(c.variables.uf)}</span></div>
+        <div class="summary-line"><span>Reserva</span><span class="mono">${fmtUF(c.reserva.uf)}</span></div>
+        <div class="summary-line"><span>Fijos (Clase ${c.project_class})</span><span class="mono">${fmtUF(c.fijos.uf)}</span></div>
         <div class="summary-line"><span>Precio Neto</span><span class="mono">${fmtUF(c.precio_neto.uf)}</span></div>
         <div class="summary-line"><span>Comisiones</span><span class="mono">${fmtUF(c.costos_venta.uf)}</span></div>
-      ` : `<p style="color:var(--text-secondary);font-size:13px;">Propuesta comercial expresada en UF, CLP y USD según tasas vigentes (UF=${currentBudget.rates.uf} CLP).</p>`}
+      ` : `<p style="color:var(--text-secondary);font-size:13px;">Propuesta comercial expresada en UF, CLP y USD (UF=${currentBudget.rates.uf} CLP).</p>`}
     </div>
   `;
 }
@@ -385,6 +449,7 @@ async function loadBudget(id) {
   bindBudgetToForm();
   lastCalc = res.calculation;
   renderCockpit(lastCalc);
+  renderBlueprintStage(lastCalc);
   renderDealHealth(lastCalc);
   setDirty(false);
 }
@@ -392,22 +457,13 @@ async function loadBudget(id) {
 function renderCatalogEditor(tab) {
   const body = document.getElementById('cat-editor-body');
   if (tab === 'json') {
-    body.innerHTML = `<textarea id="catalogs-json" style="width:100%;height:340px;font-family:'JetBrains Mono',monospace;font-size:12px;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--text);">${JSON.stringify(masterCatalogs, null, 2)}</textarea>`;
+    body.innerHTML = `<textarea id="catalogs-json" style="width:100%;height:320px;font-family:'JetBrains Mono',monospace;font-size:12px;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--text);">${JSON.stringify(masterCatalogs, null, 2)}</textarea>`;
     return;
   }
   const items = masterCatalogs[tab] || [];
   const isUF = tab === 'facilitators';
   const key = isUF ? 'uf' : 'clp';
-  body.innerHTML = `
-    <div style="max-height:340px;overflow-y:auto;">
-      <table style="width:100%;border-collapse:collapse;">
-        <thead><tr><th>Código</th><th>Nombre</th><th>${isUF ? 'UF' : 'CLP'}</th></tr></thead>
-        <tbody>
-          ${items.map((it, i) => `<tr><td class="mono">${it.code}</td><td><input type="text" value="${it.name}" data-cat-tab="${tab}" data-cat-i="${i}" data-cat-f="name" /></td><td><input type="number" step="any" value="${it[key]}" data-cat-tab="${tab}" data-cat-i="${i}" data-cat-f="${key}" class="mono" /></td></tr>`).join('')}
-        </tbody>
-      </table>
-    </div>
-  `;
+  body.innerHTML = `<div style="max-height:320px;overflow-y:auto;"><table style="width:100%;border-collapse:collapse;"><thead><tr><th>Código</th><th>Nombre</th><th>${isUF ? 'UF' : 'CLP'}</th></tr></thead><tbody>${items.map((it, i) => `<tr><td class="mono">${it.code}</td><td><input type="text" value="${it.name}" data-cat-tab="${tab}" data-cat-i="${i}" data-cat-f="name" /></td><td><input type="number" step="any" value="${it[key]}" data-cat-tab="${tab}" data-cat-i="${i}" data-cat-f="${key}" class="mono" /></td></tr>`).join('')}</tbody></table></div>`;
   body.querySelectorAll('input').forEach((inp) => {
     inp.addEventListener('change', (e) => {
       const { catTab, catI, catF } = e.target.dataset;
@@ -419,12 +475,18 @@ function renderCatalogEditor(tab) {
 async function init() {
   setupTheme();
   masterCatalogs = await api('/api/catalogs');
-  renderQuickPills();
   await loadBudgetsList();
 
-  document.querySelectorAll('#steps-nav .nav-item').forEach((b) => b.addEventListener('click', () => goToStep(b.dataset.step)));
+  document.querySelectorAll('#steps-nav .chapter-btn').forEach((b) => b.addEventListener('click', () => goToStep(b.dataset.step)));
   document.getElementById('btn-prev-step').addEventListener('click', () => goToStep(activeStep - 1));
   document.getElementById('btn-next-step').addEventListener('click', () => goToStep(activeStep + 1));
+
+  // Showroom mode
+  document.getElementById('btn-showroom').addEventListener('click', (e) => {
+    const active = document.body.classList.toggle('showroom-mode');
+    e.target.classList.toggle('btn-gold', active);
+    showToast(active ? 'Modo Showroom (Cliente) activado' : 'Modo Atelier Interno');
+  });
 
   document.querySelectorAll('#currency-toggle button').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -444,18 +506,9 @@ async function init() {
   bindSlider('p-reserve', 'p-reserve-range');
 
   document.querySelectorAll('input:not([type="range"]), select').forEach((el) => {
-    if (el.id === 'budget-select' || el.id.endsWith('-search') || el.id.startsWith('wiz-') || el.id.startsWith('calc-') || el.id === 'sim-target-uf') return;
+    if (el.id === 'budget-select' || el.id.startsWith('wiz-') || el.id === 'sim-target-uf' || el.id === 'drawer-search') return;
     el.addEventListener('change', () => { setDirty(true); recalc(); });
   });
-
-  // Sizing calculator
-  const updateCalcQty = () => {
-    const g = Number(document.getElementById('calc-grupos').value || 1);
-    const s = Number(document.getElementById('calc-sesiones').value || 1);
-    const h = Number(document.getElementById('calc-horas').value || 1);
-    document.getElementById('calc-total-qty').textContent = `= ${g * s * h} u.`;
-  };
-  ['calc-grupos', 'calc-sesiones', 'calc-horas'].forEach((id) => document.getElementById(id).addEventListener('input', updateCalcQty));
 
   // Selectable cards
   document.querySelectorAll('#sale1-cards .option-card').forEach((card) => {
@@ -485,98 +538,38 @@ async function init() {
     });
   });
 
-  // Scale to N participants
+  // Drawer
+  document.querySelectorAll('[data-open-drawer]').forEach((b) => b.addEventListener('click', () => openDrawer(b.dataset.openDrawer)));
+  document.getElementById('btn-close-drawer').addEventListener('click', () => document.getElementById('catalog-drawer').classList.remove('open'));
+  document.getElementById('drawer-search').addEventListener('input', renderDrawerList);
+
+  // Scale & Simulator
   document.getElementById('btn-scale-mat').addEventListener('click', () => {
     const n = currentBudget.participants || 1;
     currentBudget.materials.forEach((m) => { m.qty = n; });
-    setDirty(true); renderAllLists(); recalc();
-    showToast(`Materiales escalados a ${n} participantes`);
+    setDirty(true); renderAllLists(); recalc(); showToast(`Materiales escalados a ${n}`);
   });
   document.getElementById('btn-scale-cat').addEventListener('click', () => {
     const n = currentBudget.participants || 1;
     currentBudget.catering.forEach((m) => { m.qty = n; });
-    setDirty(true); renderAllLists(); recalc();
-    showToast(`Catering escalado a ${n} participantes`);
+    setDirty(true); renderAllLists(); recalc(); showToast(`Catering escalado a ${n}`);
   });
-
-  // Target Price / Discount Simulator
   document.getElementById('btn-apply-target-uf').addEventListener('click', () => {
     const target = parseFloat(document.getElementById('sim-target-uf').value);
     if (!target || !lastCalc) return;
     const base = lastCalc.variables.uf + lastCalc.fijos.uf + lastCalc.reserva.uf;
-    const commFactor = 1 + lastCalc.total_comm_rate;
-    const neededMarkup = Math.max(0, (target / (base * commFactor)) - 1);
-    syncSlider('p-markup', 'p-markup-range', neededMarkup.toFixed(4));
-    setDirty(true); recalc();
-    showToast(`Mark-up ajustado a ${(neededMarkup * 100).toFixed(2)}%`);
+    const needed = Math.max(0, (target / (base * (1 + lastCalc.total_comm_rate))) - 1);
+    syncSlider('p-markup', 'p-markup-range', needed.toFixed(4));
+    setDirty(true); recalc(); showToast(`Mark-up ajustado a ${(needed * 100).toFixed(2)}%`);
   });
-  const applyDisc = (pct) => {
-    if (!lastCalc) return;
-    document.getElementById('sim-target-uf').value = (lastCalc.precio_venta.uf * (1 - pct)).toFixed(2);
-    document.getElementById('btn-apply-target-uf').click();
-  };
-  document.getElementById('btn-disc-5').addEventListener('click', () => applyDisc(0.05));
-  document.getElementById('btn-disc-10').addEventListener('click', () => applyDisc(0.10));
-
-  // Search & AV chips
-  document.getElementById('fac-search').addEventListener('input', renderQuickPills);
-  document.getElementById('mat-search').addEventListener('input', renderQuickPills);
-  document.querySelectorAll('[data-av-filter]').forEach((grp) => {
-    const key = grp.dataset.avFilter;
-    grp.querySelectorAll('.chip').forEach((ch) => {
-      ch.addEventListener('click', () => {
-        grp.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
-        ch.classList.add('active');
-        avFilters[key] = ch.dataset.val;
-        renderQuickPills();
-      });
-    });
-  });
-
-  // Quick-add delegation
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest('.pill-btn');
-    if (!btn) return;
-    if (btn.dataset.addFac) {
-      const it = masterCatalogs.facilitators.find((x) => x.code === btn.dataset.addFac);
-      const qty = Number(document.getElementById('calc-grupos').value || 1) * Number(document.getElementById('calc-sesiones').value || 1) * Number(document.getElementById('calc-horas').value || 1);
-      if (it) currentBudget.facilitators.push({ code: it.code, name: it.name, uf: it.uf, qty, tax: 'BH_14_5' });
-    } else if (btn.dataset.addAv) {
-      const it = masterCatalogs.audiovisual.find((x) => x.code === btn.dataset.addAv);
-      if (it) currentBudget.audiovisual.push({ code: it.code, name: it.name, clp: it.clp, qty: 1, tax: 'FACTURA_19' });
-    } else if (btn.dataset.addAvExtra) {
-      const it = masterCatalogs.audiovisual_extras.find((x) => x.code === btn.dataset.addAvExtra);
-      if (it) currentBudget.audiovisual.push({ code: it.code, name: it.name, clp: it.clp, qty: 1, tax: 'FACTURA_19' });
-    } else if (btn.dataset.addMat) {
-      const it = masterCatalogs.materials.find((x) => x.code === btn.dataset.addMat);
-      if (it) currentBudget.materials.push({ code: it.code, name: it.name, clp: it.clp, qty: currentBudget.participants || 1, tax: 'FACTURA_19' });
-    } else if (btn.dataset.addRep) {
-      const it = masterCatalogs.reports.find((x) => x.code === btn.dataset.addRep);
-      if (it) currentBudget.reports.push({ code: it.code, name: it.name, clp: it.clp, qty: 1, tax: 'FACTURA_19' });
-    } else if (btn.dataset.addTrv) {
-      const it = masterCatalogs.travel.find((x) => x.code === btn.dataset.addTrv);
-      if (it) currentBudget.travel.push({ code: it.code, name: it.name, clp: it.clp, qty: 1, tax: 'EXENTA' });
-    } else if (btn.dataset.addCat) {
-      const it = masterCatalogs.catering.find((x) => x.code === btn.dataset.addCat);
-      if (it) currentBudget.catering.push({ code: it.code, name: it.name, clp: it.clp, qty: 1, tax: 'FACTURA_19' });
-    }
-    setDirty(true); renderAllLists(); recalc();
-  });
+  document.getElementById('btn-disc-5').addEventListener('click', () => { if (!lastCalc) return; document.getElementById('sim-target-uf').value = (lastCalc.precio_venta.uf * 0.95).toFixed(2); document.getElementById('btn-apply-target-uf').click(); });
+  document.getElementById('btn-disc-10').addEventListener('click', () => { if (!lastCalc) return; document.getElementById('sim-target-uf').value = (lastCalc.precio_venta.uf * 0.90).toFixed(2); document.getElementById('btn-apply-target-uf').click(); });
 
   // Free items
-  document.getElementById('btn-add-fac-free').addEventListener('click', () => {
-    currentBudget.facilitators.push({ code: 'LIBRE', name: 'Ítem libre', uf: 1, qty: 1, tax: 'EXENTA' });
-    setDirty(true); renderAllLists(); recalc();
-  });
-  const addFree = (id, key, label) => document.getElementById(id).addEventListener('click', () => {
-    currentBudget[key].push({ code: 'LIBRE', name: label, clp: 0, qty: 1, tax: 'EXENTA' });
-    setDirty(true); renderAllLists(); recalc();
-  });
-  addFree('btn-add-av-free', 'audiovisual', 'AV Libre');
-  addFree('btn-add-mat-free', 'materials', 'Material Libre');
-  addFree('btn-add-rep-free', 'reports', 'Informe Libre');
-  addFree('btn-add-trv-free', 'travel', 'Viaje Libre');
-  addFree('btn-add-cat-free', 'catering', 'Catering Libre');
+  document.getElementById('btn-add-fac-free').addEventListener('click', () => { currentBudget.facilitators.push({ code: 'LIBRE', name: 'Ítem libre', uf: 1, qty: 1, tax: 'EXENTA' }); setDirty(true); renderAllLists(); recalc(); });
+  document.getElementById('btn-add-av-free').addEventListener('click', () => { currentBudget.audiovisual.push({ code: 'LIBRE', name: 'AV Libre', clp: 0, qty: 1, tax: 'EXENTA' }); setDirty(true); renderAllLists(); recalc(); });
+  document.getElementById('btn-add-mat-free').addEventListener('click', () => { currentBudget.materials.push({ code: 'LIBRE', name: 'Material Libre', clp: 0, qty: 1, tax: 'EXENTA' }); setDirty(true); renderAllLists(); recalc(); });
+  document.getElementById('btn-add-rep-free').addEventListener('click', () => { currentBudget.reports.push({ code: 'LIBRE', name: 'Informe Libre', clp: 0, qty: 1, tax: 'EXENTA' }); setDirty(true); renderAllLists(); recalc(); });
 
   // Wizard Modal & Cmd+K
   const openWizard = () => document.getElementById('wizard-modal').classList.add('open');
@@ -601,12 +594,8 @@ async function init() {
       client: document.getElementById('wiz-client').value || '',
       participants: pax, months: isOneShot ? 1 : months, markup: 0.61, reserve_rate: 0.10, payment_milestones: isOneShot ? 1 : 3,
       rates: { uf: 44051.25, usd: 1040, cop: 4.3052 },
-      commissions: {
-        sale1_type: sale1Type, sale1_rate: sale1Map[sale1Type], sale2_rate: 0,
-        project_type: isOneShot ? 'oneshot' : 'educativo',
-        jefe_proyecto: 0.10, coordinacion: isOneShot ? 0.02 : 0.03, finanzas: isOneShot ? 0 : 0.03, comunicaciones: 0.02, diseno_grafico: isOneShot ? 0 : 0.015,
-      },
-      facilitators: selectedBlueprint === 'blanco' ? [] : (isOneShot ? [{ code: 'FAC06', name: 'Taller Único', uf: 8.0, qty: 1, tax: 'BH_14_5' }] : [{ code: 'FAC01', name: 'Relatoría Online Edu', uf: 2.5, qty: 8, tax: 'BH_14_5' }, { code: 'FAC16', name: 'Coaching', uf: 3.5, qty: 4, tax: 'BH_14_5' }]),
+      commissions: { sale1_type: sale1Type, sale1_rate: sale1Map[sale1Type], sale2_rate: 0, project_type: isOneShot ? 'oneshot' : 'educativo', jefe_proyecto: 0.10, coordinacion: isOneShot ? 0.02 : 0.03, finanzas: isOneShot ? 0 : 0.03, comunicaciones: 0.02, diseno_grafico: isOneShot ? 0 : 0.015 },
+      facilitators: selectedBlueprint === 'blanco' ? [] : (isOneShot ? [{ code: 'FAC06', name: 'Taller Único', uf: 8.0, qty: 1, tax: 'BH_14_5' }] : [{ code: 'FAC01', name: 'Relatoría Online Edu', uf: 2.5, qty: 8, tax: 'BH_14_5' }]),
       audiovisual: selectedBlueprint === 'hibrido' ? [{ code: 'AV01', name: 'AV01 Video <=6 c/Subt', clp: 180000, qty: 1, tax: 'FACTURA_19' }] : [],
       materials: selectedBlueprint === 'hibrido' ? [{ code: 'MAT01', name: 'Test DISC', clp: 23392, qty: pax, tax: 'FACTURA_19' }] : [],
       reports: selectedBlueprint === 'formativo' ? [{ code: 'INF01', name: 'Sesión imagen', clp: 350000, qty: 1, tax: 'FACTURA_19' }] : [],
@@ -616,63 +605,40 @@ async function init() {
     const res = await api('/api/budgets', { method: 'POST', body: JSON.stringify(newB) });
     document.getElementById('wizard-modal').classList.remove('open');
     await loadBudgetsList(res.id);
-    showToast(`Valorización "${newB.name}" creada`);
+    showToast(`Colección "${newB.name}" creada`);
   });
 
   // Topbar actions
   document.getElementById('budget-select').addEventListener('change', (e) => loadBudget(e.target.value));
-  document.getElementById('btn-save').addEventListener('click', async () => {
-    readFormToBudget();
-    await api(`/api/budgets/${currentBudgetId}`, { method: 'PUT', body: JSON.stringify(currentBudget) });
-    await loadBudgetsList(currentBudgetId);
-    showToast('Presupuesto guardado');
-  });
-  document.getElementById('btn-duplicate').addEventListener('click', async () => {
-    const res = await api(`/api/budgets/${currentBudgetId}/duplicate`, { method: 'POST' });
-    await loadBudgetsList(res.id);
-    showToast('Presupuesto duplicado');
-  });
-  document.getElementById('btn-delete').addEventListener('click', async () => {
-    await api(`/api/budgets/${currentBudgetId}`, { method: 'DELETE' });
-    await loadBudgetsList();
-    showToast('Presupuesto eliminado');
-  });
+  document.getElementById('btn-save').addEventListener('click', async () => { readFormToBudget(); await api(`/api/budgets/${currentBudgetId}`, { method: 'PUT', body: JSON.stringify(currentBudget) }); await loadBudgetsList(currentBudgetId); showToast('Guardado'); });
+  document.getElementById('btn-duplicate').addEventListener('click', async () => { const res = await api(`/api/budgets/${currentBudgetId}/duplicate`, { method: 'POST' }); await loadBudgetsList(res.id); showToast('Duplicado'); });
+  document.getElementById('btn-delete').addEventListener('click', async () => { await api(`/api/budgets/${currentBudgetId}`, { method: 'DELETE' }); await loadBudgetsList(); showToast('Eliminado'); });
   document.getElementById('btn-csv').addEventListener('click', () => {
     if (!lastCalc) return;
-    const rows = [['Concepto', 'UF', 'CLP', 'USD'], ['Variables', lastCalc.variables.uf, lastCalc.variables.clp, lastCalc.variables.usd], ['Reserva', lastCalc.reserva.uf, lastCalc.reserva.clp, lastCalc.reserva.usd], ['Fijos', lastCalc.fijos.uf, lastCalc.fijos.clp, lastCalc.fijos.usd], ['Precio Neto', lastCalc.precio_neto.uf, lastCalc.precio_neto.clp, lastCalc.precio_neto.usd], ['Costos Venta', lastCalc.costos_venta.uf, lastCalc.costos_venta.clp, lastCalc.costos_venta.usd], ['Precio Venta', lastCalc.precio_venta.uf, lastCalc.precio_venta.clp, lastCalc.precio_venta.usd]];
+    const rows = [['Concepto', 'UF', 'CLP', 'USD'], ['Variables', lastCalc.variables.uf, lastCalc.variables.clp, lastCalc.variables.usd], ['Precio Venta', lastCalc.precio_venta.uf, lastCalc.precio_venta.clp, lastCalc.precio_venta.usd]];
     const blob = new Blob([rows.map((r) => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${(currentBudget.name || 'presupuesto').replace(/\s+/g, '_')}.csv`; a.click();
-    showToast('CSV exportado');
   });
 
-  // Proposal A4 Modal
+  // Dossier A4 Modal
   document.getElementById('btn-proposal').addEventListener('click', () => { renderProposal(); document.getElementById('proposal-modal').classList.add('open'); });
   document.getElementById('btn-close-proposal').addEventListener('click', () => document.getElementById('proposal-modal').classList.remove('open'));
   document.querySelectorAll('#proposal-mode button').forEach((b) => {
-    b.addEventListener('click', () => {
-      proposalMode = b.dataset.pmode;
-      document.querySelectorAll('#proposal-mode button').forEach((x) => x.classList.toggle('active', x === b));
-      renderProposal();
-    });
+    b.addEventListener('click', () => { proposalMode = b.dataset.pmode; document.querySelectorAll('#proposal-mode button').forEach((x) => x.classList.toggle('active', x === b)); renderProposal(); });
   });
 
   // Catalogs modal
   document.getElementById('btn-catalogs').addEventListener('click', () => { renderCatalogEditor('facilitators'); document.getElementById('catalogs-modal').classList.add('open'); });
   document.getElementById('btn-close-catalogs').addEventListener('click', () => document.getElementById('catalogs-modal').classList.remove('open'));
   document.querySelectorAll('#cat-tabs button').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('#cat-tabs button').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      renderCatalogEditor(btn.dataset.tab);
-    });
+    btn.addEventListener('click', () => { document.querySelectorAll('#cat-tabs button').forEach((b) => b.classList.remove('active')); btn.classList.add('active'); renderCatalogEditor(btn.dataset.tab); });
   });
   document.getElementById('btn-save-catalogs').addEventListener('click', async () => {
     const jsonEl = document.getElementById('catalogs-json');
     if (jsonEl) masterCatalogs = JSON.parse(jsonEl.value);
     masterCatalogs = await api('/api/catalogs', { method: 'PUT', body: JSON.stringify(masterCatalogs) });
-    renderQuickPills();
     document.getElementById('catalogs-modal').classList.remove('open');
-    showToast('Catálogos maestros actualizados');
+    showToast('Catálogos actualizados');
   });
 }
 

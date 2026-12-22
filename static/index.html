@@ -1,67 +1,79 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="light">
+<html lang="es" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Valorizador Inspiratoria — CPQ</title>
+  <title>Valorizador Inspiratoria — Atelier CPQ</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
   <header class="topbar no-print">
     <div class="topbar-left">
       <div class="brand">
-        <span class="brand-mark">V</span>
-        <span>Valorizador Inspiratoria</span>
+        <span class="brand-crest">I</span>
+        <span class="brand-title">Inspiratoria Atelier</span>
       </div>
-      <select id="budget-select" title="Seleccionar presupuesto" style="min-width:210px;"></select>
-      <button class="btn btn-primary" id="btn-wizard">+ Nueva Valorización <span class="kbd">⌘K</span></button>
+      <select id="budget-select" title="Seleccionar colección" style="min-width:210px;"></select>
+      <button class="btn btn-gold" id="btn-wizard">+ Nueva Valorización (⌘K)</button>
       <span id="save-status" class="status-pill"><span class="status-dot"></span><span>Guardado</span></span>
     </div>
     <div class="topbar-actions">
+      <button class="btn" id="btn-showroom" title="Ocultar márgenes y costos internos para co-diseñar con el cliente">Modo Showroom</button>
       <div class="segmented" id="currency-toggle" title="Moneda protagonista">
         <button data-curr="uf" class="active">UF</button>
         <button data-curr="clp">CLP</button>
         <button data-curr="usd">USD</button>
       </div>
-      <button class="btn" id="btn-theme" title="Cambiar tema">🌓</button>
-      <button class="btn btn-primary" id="btn-save">Guardar</button>
-      <button class="btn" id="btn-duplicate">Duplicar</button>
-      <button class="btn btn-danger" id="btn-delete">Eliminar</button>
-      <button class="btn" id="btn-catalogs">Catálogos</button>
-      <button class="btn" id="btn-csv">CSV</button>
-      <button class="btn btn-accent" id="btn-proposal">Propuesta A4</button>
+      <button class="btn" id="btn-theme" title="Atelier Obsidian / Gallery Alabaster">◐</button>
+      <button class="btn btn-gold internal-only" id="btn-save">Guardar</button>
+      <button class="btn internal-only" id="btn-duplicate">Duplicar</button>
+      <button class="btn btn-danger internal-only" id="btn-delete">Eliminar</button>
+      <button class="btn internal-only" id="btn-catalogs">Catálogos</button>
+      <button class="btn internal-only" id="btn-csv">CSV</button>
+      <button class="btn" id="btn-proposal">Dossier A4</button>
     </div>
   </header>
 
-  <main class="app-shell">
-    <!-- LEFT SIDEBAR: Pipeline & Health -->
+  <main class="atelier-shell">
+    <!-- LEFT CHAPTER RAIL -->
     <aside class="left-rail no-print">
-      <div class="card" style="padding:12px;">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">Módulos del Proyecto</div>
+      <div class="panel" style="padding:14px;">
+        <div class="micro" style="margin-bottom:10px;">Capítulos</div>
         <nav id="steps-nav" style="display:flex;flex-direction:column;gap:4px;">
-          <button class="nav-item active" data-step="1"><span>1. Parámetros</span><span class="nav-meta" id="nav-sub-1">Base</span></button>
-          <button class="nav-item" data-step="2"><span>2. Facilitadores</span><span class="nav-meta" id="nav-sub-2">0</span></button>
-          <button class="nav-item" data-step="3"><span>3. Audiovisual</span><span class="nav-meta" id="nav-sub-3">0</span></button>
-          <button class="nav-item" data-step="4"><span>4. Materiales</span><span class="nav-meta" id="nav-sub-4">0</span></button>
-          <button class="nav-item" data-step="5"><span>5. Informes</span><span class="nav-meta" id="nav-sub-5">0</span></button>
-          <button class="nav-item" data-step="6"><span>6. Viajes y Catering</span><span class="nav-meta" id="nav-sub-6">0</span></button>
-          <button class="nav-item" data-step="7"><span>7. Estructura y Simulador</span><span class="nav-meta" id="nav-sub-7">Clase</span></button>
+          <button class="chapter-btn active" data-step="1"><span>01 Encuadre</span><span class="chapter-count" id="nav-sub-1">Base</span></button>
+          <button class="chapter-btn" data-step="2"><span>02 Arq. Humana</span><span class="chapter-count" id="nav-sub-2">0</span></button>
+          <button class="chapter-btn" data-step="3"><span>03 Producción AV</span><span class="chapter-count" id="nav-sub-3">0</span></button>
+          <button class="chapter-btn" data-step="4"><span>04 Exp. &amp; Kits</span><span class="chapter-count" id="nav-sub-4">0</span></button>
+          <button class="chapter-btn" data-step="5"><span>05 Informes</span><span class="chapter-count" id="nav-sub-5">0</span></button>
+          <button class="chapter-btn" data-step="6"><span>06 Logística</span><span class="chapter-count" id="nav-sub-6">0</span></button>
+          <button class="chapter-btn" data-step="7"><span>07 Ing. Financiera</span><span class="chapter-count" id="nav-sub-7">Clase</span></button>
         </nav>
       </div>
-
-      <div class="card" style="padding:14px;">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">Salud de la Cotización</div>
-        <div id="deal-health"></div>
+      <div class="panel internal-only" style="padding:14px;">
+        <div class="micro" style="margin-bottom:8px;">Salud del Programa</div>
+        <div id="deal-health" style="font-size:12px;"></div>
       </div>
     </aside>
 
     <!-- CENTER CANVAS -->
-    <section class="card">
-      <!-- STEP 1: Parámetros y Estrategia -->
+    <section class="panel">
+      <!-- LIVE PROGRAM ARCHITECTURE STAGE -->
+      <div class="stage-card">
+        <div class="stage-header">
+          <div>
+            <div class="micro">Program DNA &amp; Blueprint Stage</div>
+            <div class="serif" id="stage-title" style="font-size:22px;font-weight:600;margin-top:2px;">BCH | Maestros gui 2027 v1</div>
+          </div>
+          <div class="class-emblem" id="stage-class-emblem">CLASE C · 75%</div>
+        </div>
+        <svg id="blueprint-svg" viewBox="0 0 760 110" style="width:100%;height:auto;display:block;"></svg>
+      </div>
+
+      <!-- 01 ENCUADRE -->
       <div class="step-panel active" data-step="1">
-        <h3 style="margin-top:0;">1. Parámetros Generales y Estrategia Comercial</h3>
+        <h3 class="serif" style="font-size:24px;margin:0 0 14px;">01. Encuadre del Programa</h3>
         <div class="grid-2">
-          <div class="field"><label>Nombre del Proyecto</label><input type="text" id="p-name" /></div>
+          <div class="field"><label>Nombre de la Colección / Proyecto</label><input type="text" id="p-name" /></div>
           <div class="field"><label>Cliente</label><input type="text" id="p-client" /></div>
         </div>
         <div class="grid-2">
@@ -73,12 +85,12 @@
             <label>Duración (Meses)</label>
             <div class="slider-row"><input type="range" id="p-months-range" min="1" max="24" step="0.5" /><input type="number" id="p-months" min="1" step="0.5" /></div>
           </div>
-          <div class="field">
-            <label>Mark-up (factor, ej: 0.61 = 61%)</label>
+          <div class="field internal-only">
+            <label>Mark-up (factor, ej: 0.61)</label>
             <div class="slider-row"><input type="range" id="p-markup-range" min="0" max="1.5" step="0.01" /><input type="number" id="p-markup" step="0.01" /></div>
           </div>
-          <div class="field">
-            <label>Reserva s/ Variables (ej: 0.10 = 10%)</label>
+          <div class="field internal-only">
+            <label>Reserva s/ Variables (ej: 0.10)</label>
             <div class="slider-row"><input type="range" id="p-reserve-range" min="0" max="0.30" step="0.01" /><input type="number" id="p-reserve" step="0.01" /></div>
           </div>
         </div>
@@ -89,156 +101,107 @@
           <div class="field"><label>Tasa COP</label><input type="number" id="r-cop" step="0.0001" class="mono" /></div>
         </div>
 
-        <h4 style="margin:12px 0 8px;">Tipo de Cliente (Venta 1)</h4>
-        <div class="option-cards" id="sale1-cards">
-          <div class="option-card" data-sale1="nuevo" data-rate="0.07"><div class="option-card-title">Cliente Nuevo</div><div class="option-card-sub">Comisión 7.0%</div></div>
-          <div class="option-card" data-sale1="antiguo" data-rate="0.05"><div class="option-card-title">Antiguo Proy. Nuevo</div><div class="option-card-sub">Comisión 5.0%</div></div>
-          <div class="option-card" data-sale1="renovacion" data-rate="0.035"><div class="option-card-title">Renovación</div><div class="option-card-sub">Comisión 3.5%</div></div>
-        </div>
-
-        <h4 style="margin:12px 0 8px;">Tipo de Proyecto (Operación)</h4>
-        <div class="option-cards" id="projtype-cards">
-          <div class="option-card" data-ptype="educativo"><div class="option-card-title">Proyecto Educativo</div><div class="option-card-sub">Coord 3% · Finanzas 3% · DG 1.5%</div></div>
-          <div class="option-card" data-ptype="oneshot"><div class="option-card-title">One-shot</div><div class="option-card-sub">Coord 2% · Finanzas 0% · DG 0%</div></div>
-        </div>
-
-        <div class="grid-4">
-          <div class="field"><label>Venta 1 (%)</label><input type="number" id="c-sale1-rate" step="0.0001" class="mono" /></div>
-          <div class="field"><label>Venta 2 (%)</label><input type="number" id="c-sale2-rate" step="0.0001" class="mono" /></div>
-          <div class="field"><label>Jefe Proyecto (%)</label><input type="number" id="c-jp" step="0.0001" class="mono" /></div>
-          <div class="field"><label>Coordinación (%)</label><input type="number" id="c-coord" step="0.0001" class="mono" /></div>
-          <div class="field"><label>Finanzas (%)</label><input type="number" id="c-fin" step="0.0001" class="mono" /></div>
-          <div class="field"><label>Comunicaciones (%)</label><input type="number" id="c-com" step="0.000001" class="mono" /></div>
-          <div class="field"><label>Diseño Gráfico (%)</label><input type="number" id="c-dg" step="0.0001" class="mono" /></div>
+        <div class="internal-only">
+          <div class="micro" style="margin:14px 0 8px;">Tipo de Cliente (Venta 1)</div>
+          <div class="option-cards" id="sale1-cards">
+            <div class="option-card" data-sale1="nuevo" data-rate="0.07"><div class="option-card-title">Cliente Nuevo</div><div class="option-card-sub">Comisión 7.0%</div></div>
+            <div class="option-card" data-sale1="antiguo" data-rate="0.05"><div class="option-card-title">Antiguo Proy. Nuevo</div><div class="option-card-sub">Comisión 5.0%</div></div>
+            <div class="option-card" data-sale1="renovacion" data-rate="0.035"><div class="option-card-title">Renovación</div><div class="option-card-sub">Comisión 3.5%</div></div>
+          </div>
+          <div class="micro" style="margin:14px 0 8px;">Arquitectura Operativa</div>
+          <div class="option-cards" id="projtype-cards">
+            <div class="option-card" data-ptype="educativo"><div class="option-card-title">Programa Educativo</div><div class="option-card-sub">Coord 3% · Finanzas 3% · DG 1.5%</div></div>
+            <div class="option-card" data-ptype="oneshot"><div class="option-card-title">One-shot</div><div class="option-card-sub">Coord 2% · Finanzas 0% · DG 0%</div></div>
+          </div>
+          <div class="grid-4">
+            <div class="field"><label>Venta 1 (%)</label><input type="number" id="c-sale1-rate" step="0.0001" class="mono" /></div>
+            <div class="field"><label>Venta 2 (%)</label><input type="number" id="c-sale2-rate" step="0.0001" class="mono" /></div>
+            <div class="field"><label>Jefe Proyecto (%)</label><input type="number" id="c-jp" step="0.0001" class="mono" /></div>
+            <div class="field"><label>Coordinación (%)</label><input type="number" id="c-coord" step="0.0001" class="mono" /></div>
+            <div class="field"><label>Finanzas (%)</label><input type="number" id="c-fin" step="0.0001" class="mono" /></div>
+            <div class="field"><label>Comunicaciones (%)</label><input type="number" id="c-com" step="0.000001" class="mono" /></div>
+            <div class="field"><label>Diseño Gráfico (%)</label><input type="number" id="c-dg" step="0.0001" class="mono" /></div>
+          </div>
         </div>
       </div>
 
-      <!-- STEP 2: Facilitadores -->
+      <!-- 02 ARQUITECTURA HUMANA -->
       <div class="step-panel" data-step="2">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h3 style="margin:0;">2. Facilitadores (UF brutas)</h3>
-          <button class="btn no-print" id="btn-add-fac-free">+ Ítem Libre</button>
-        </div>
-        <div class="assistant-box no-print">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-            <strong style="font-size:12px;">Calculadora Rápida de Dimensionamiento</strong>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <input type="number" id="calc-grupos" value="1" min="1" style="width:60px;" title="Grupos" /> ×
-              <input type="number" id="calc-sesiones" value="4" min="1" style="width:60px;" title="Sesiones" /> ×
-              <input type="number" id="calc-horas" value="1" min="0.5" step="0.5" style="width:60px;" title="Horas" />
-              <span class="mono" id="calc-total-qty" style="font-weight:700;color:var(--primary);">= 4 u.</span>
-            </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+          <h3 class="serif" style="font-size:24px;margin:0;">02. Arquitectura Humana (UF)</h3>
+          <div style="display:flex;gap:8px;" class="no-print">
+            <button class="btn btn-gold" data-open-drawer="facilitators">+ Explorar Catálogo FAC</button>
+            <button class="btn" id="btn-add-fac-free">+ Ítem Libre</button>
           </div>
-          <input type="text" id="fac-search" placeholder="Buscar facilitador (FAC01, Relatoría, Coaching, Charla)..." style="width:100%;" />
-          <div class="quick-pills" id="fac-pills"></div>
         </div>
         <div class="line-list" id="fac-list"></div>
       </div>
 
-      <!-- STEP 3: Audiovisual -->
+      <!-- 03 PRODUCCIÓN AV -->
       <div class="step-panel" data-step="3">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h3 style="margin:0;">3. Configurador Audiovisual (CLP)</h3>
-          <button class="btn no-print" id="btn-add-av-free">+ Ítem Libre</button>
-        </div>
-        <div class="assistant-box no-print">
-          <div class="grid-2">
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--muted);">Videos</label>
-              <div class="chip-group" data-av-filter="videos">
-                <button class="chip active" data-val="">Todos</button>
-                <button class="chip" data-val="<=6">&lt;=6</button>
-                <button class="chip" data-val=">6">&gt;6</button>
-                <button class="chip" data-val="<=5">&lt;=5</button>
-                <button class="chip" data-val=">5">&gt;5</button>
-                <button class="chip" data-val="estudio">Estudio</button>
-              </div>
-            </div>
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--muted);">Subtítulos</label>
-              <div class="chip-group" data-av-filter="subtitulos">
-                <button class="chip active" data-val="">Todos</button>
-                <button class="chip" data-val="c/Subt">c/Subt</button>
-                <button class="chip" data-val="s/Subt">s/Subt</button>
-              </div>
-            </div>
-          </div>
-          <div class="quick-pills" id="av-pills"></div>
-          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
-            <span style="font-size:11px;font-weight:600;color:var(--muted);">Extras:</span>
-            <span id="av-extra-pills" style="display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:6px;"></span>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+          <h3 class="serif" style="font-size:24px;margin:0;">03. Producción Audiovisual (CLP)</h3>
+          <div style="display:flex;gap:8px;" class="no-print">
+            <button class="btn btn-gold" data-open-drawer="audiovisual">+ Explorar Catálogo AV</button>
+            <button class="btn" id="btn-add-av-free">+ Ítem Libre</button>
           </div>
         </div>
         <div class="line-list" id="av-list"></div>
       </div>
 
-      <!-- STEP 4: Materiales -->
+      <!-- 04 EXPERIENCIA & KITS -->
       <div class="step-panel" data-step="4">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-          <h3 style="margin:0;">4. Materiales (CLP)</h3>
-          <div style="display:flex;gap:6px;" class="no-print">
-            <button class="btn btn-accent" id="btn-scale-mat">Escalar a N Participantes</button>
-            <button class="btn" id="btn-add-mat-free">+ Ítem Libre</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+          <h3 class="serif" style="font-size:24px;margin:0;">04. Experiencia &amp; Kits (CLP)</h3>
+          <div style="display:flex;gap:8px;" class="no-print">
+            <button class="btn" id="btn-scale-mat">Escalar a N</button>
+            <button class="btn btn-gold" data-open-drawer="materials">+ Explorar Materiales</button>
+            <button class="btn" id="btn-add-mat-free">+ Libre</button>
           </div>
-        </div>
-        <div class="assistant-box no-print">
-          <input type="text" id="mat-search" placeholder="Buscar material (DISC, Bitácoras, Canva)..." style="width:100%;" />
-          <div class="quick-pills" id="mat-pills"></div>
         </div>
         <div class="line-list" id="mat-list"></div>
       </div>
 
-      <!-- STEP 5: Informes -->
+      <!-- 05 INFORMES -->
       <div class="step-panel" data-step="5">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h3 style="margin:0;">5. Informes (CLP)</h3>
-          <button class="btn no-print" id="btn-add-rep-free">+ Ítem Libre</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+          <h3 class="serif" style="font-size:24px;margin:0;">05. Informes &amp; Diagnóstico (CLP)</h3>
+          <div style="display:flex;gap:8px;" class="no-print">
+            <button class="btn btn-gold" data-open-drawer="reports">+ Explorar Informes</button>
+            <button class="btn" id="btn-add-rep-free">+ Libre</button>
+          </div>
         </div>
-        <div class="assistant-box no-print"><div class="quick-pills" id="rep-pills"></div></div>
         <div class="line-list" id="rep-list"></div>
       </div>
 
-      <!-- STEP 6: Viajes y Catering -->
+      <!-- 06 LOGÍSTICA -->
       <div class="step-panel" data-step="6">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-          <h3 style="margin:0;">6. Viajes y Catering (CLP)</h3>
-          <div style="display:flex;gap:6px;" class="no-print">
-            <button class="btn btn-accent" id="btn-scale-cat">Escalar Catering a N</button>
-            <button class="btn" id="btn-add-trv-free">+ Viaje</button>
-            <button class="btn" id="btn-add-cat-free">+ Catering</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+          <h3 class="serif" style="font-size:24px;margin:0;">06. Logística: Viajes &amp; Catering</h3>
+          <div style="display:flex;gap:8px;" class="no-print">
+            <button class="btn btn-gold" data-open-drawer="travel">+ Packs Viaje</button>
+            <button class="btn btn-gold" data-open-drawer="catering">+ Catering</button>
+            <button class="btn" id="btn-scale-cat">Escalar Catering</button>
           </div>
         </div>
-        <div class="assistant-box no-print">
-          <div style="font-size:11px;font-weight:600;color:var(--muted);">Packs de Viajes (1 clic):</div>
-          <div class="quick-pills" id="trv-pills"></div>
-          <div style="font-size:11px;font-weight:600;color:var(--muted);margin-top:8px;">Catering:</div>
-          <div class="quick-pills" id="cat-pills"></div>
-        </div>
-        <h4>Viajes</h4>
+        <div class="micro" style="margin-bottom:8px;">Viajes</div>
         <div class="line-list" id="trv-list"></div>
-        <h4 style="margin-top:16px;">Catering</h4>
+        <div class="micro" style="margin:16px 0 8px;">Catering</div>
         <div class="line-list" id="cat-list"></div>
       </div>
 
-      <!-- STEP 7: Estructura y Simulador -->
+      <!-- 07 INGENIERÍA FINANCIERA -->
       <div class="step-panel" data-step="7">
-        <h3 style="margin-top:0;">7. Estructura Fija y Simulador de Precio Objetivo</h3>
-        <div class="assistant-box">
-          <strong style="font-size:12.5px;">Simulador de Precio / Margen Objetivo</strong>
-          <div class="grid-3" style="margin-top:8px;align-items:end;">
-            <div class="field" style="margin:0;">
-              <label>Precio Venta Objetivo (UF)</label>
-              <input type="number" id="sim-target-uf" placeholder="ej: 650" step="1" class="mono" />
-            </div>
-            <button class="btn btn-primary" id="btn-apply-target-uf">Ajustar Mark-up</button>
-            <div style="display:flex;gap:6px;">
-              <button class="btn" id="btn-disc-5">-5% Desc.</button>
-              <button class="btn" id="btn-disc-10">-10% Desc.</button>
-            </div>
+        <h3 class="serif" style="font-size:24px;margin:0 0 14px;">07. Ingeniería Financiera &amp; Estructura</h3>
+        <div class="stage-card internal-only">
+          <div class="micro" style="margin-bottom:8px;">Simulador de Precio Objetivo</div>
+          <div class="grid-3" style="align-items:end;">
+            <div class="field" style="margin:0;"><label>Precio Venta Objetivo (UF)</label><input type="number" id="sim-target-uf" placeholder="ej: 650" step="1" class="mono" /></div>
+            <button class="btn btn-gold" id="btn-apply-target-uf">Ajustar Mark-up</button>
+            <div style="display:flex;gap:6px;"><button class="btn" id="btn-disc-5">-5%</button><button class="btn" id="btn-disc-10">-10%</button></div>
           </div>
         </div>
-
-        <h4 style="margin:12px 0 8px;">Clase de Proyecto</h4>
+        <div class="micro" style="margin:12px 0 8px;">Clase de Estructura</div>
         <div class="option-cards" id="class-cards">
           <div class="option-card" data-cls=""><div class="option-card-title">Automática</div><div class="option-card-sub">Según Variables</div></div>
           <div class="option-card" data-cls="A"><div class="option-card-title">Clase A (25%)</div><div class="option-card-sub">&lt;= $2M CLP</div></div>
@@ -246,7 +209,7 @@
           <div class="option-card" data-cls="C"><div class="option-card-title">Clase C (75%)</div><div class="option-card-sub">&lt;= $15M CLP</div></div>
           <div class="option-card" data-cls="D"><div class="option-card-title">Clase D (100%)</div><div class="option-card-sub">&gt; $15M CLP</div></div>
         </div>
-        <div class="grid-2">
+        <div class="grid-2 internal-only">
           <div class="field"><label>Software Anual (CLP)</label><input type="number" id="f-sw-annual" step="100" class="mono" /></div>
           <div class="field"><label>Proyectos Software / Año</label><input type="number" id="f-sw-proj" min="1" class="mono" /></div>
           <div class="field"><label>Estructura Anual (CLP)</label><input type="number" id="f-str-annual" step="100" class="mono" /></div>
@@ -255,63 +218,71 @@
       </div>
 
       <div class="step-footer no-print">
-        <button class="btn" id="btn-prev-step">← Anterior</button>
-        <button class="btn btn-primary" id="btn-next-step">Siguiente →</button>
+        <button class="btn" id="btn-prev-step">← Capítulo Anterior</button>
+        <button class="btn btn-gold" id="btn-next-step">Siguiente Capítulo →</button>
       </div>
     </section>
 
-    <!-- RIGHT FINTECH COCKPIT -->
+    <!-- RIGHT TELEMETRY COCKPIT -->
     <aside class="cockpit">
-      <div class="card" id="live-cockpit"></div>
+      <div class="panel" id="live-cockpit"></div>
     </aside>
   </main>
 
-  <!-- WIZARD MODAL: NUEVA VALORIZACIÓN -->
+  <!-- SLIDE-OVER CATALOG DRAWER -->
+  <div class="drawer-backdrop" id="catalog-drawer">
+    <div class="drawer">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div class="micro">Equipamiento Opcional</div>
+          <h3 class="serif" id="drawer-title" style="font-size:22px;margin:2px 0 0;">Catálogo</h3>
+        </div>
+        <button class="btn" id="btn-close-drawer">Cerrar</button>
+      </div>
+      <input type="text" id="drawer-search" placeholder="Filtrar por código o nombre..." />
+      <div id="drawer-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- WIZARD MODAL -->
   <div class="modal-backdrop" id="wizard-modal">
     <div class="modal" style="width:min(740px,100%);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h3 style="margin:0;">Guided Deal Builder — Nueva Valorización</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div><div class="micro">Atelier Deal Builder</div><h3 class="serif" style="font-size:24px;margin:2px 0 0;">Nueva Valorización</h3></div>
         <button class="btn" id="btn-close-wizard">Cerrar</button>
       </div>
       <div class="grid-2">
-        <div class="field"><label>Nombre del Proyecto</label><input type="text" id="wiz-name" value="Nuevo Proyecto 2027" /></div>
+        <div class="field"><label>Nombre del Proyecto</label><input type="text" id="wiz-name" value="Nuevo Programa 2027" /></div>
         <div class="field"><label>Cliente</label><input type="text" id="wiz-client" placeholder="Nombre del cliente" /></div>
       </div>
       <div class="grid-3">
         <div class="field"><label>Participantes</label><input type="number" id="wiz-pax" value="20" min="1" /></div>
         <div class="field"><label>Meses</label><input type="number" id="wiz-months" value="4" min="1" step="0.5" /></div>
-        <div class="field">
-          <label>Tipo de Cliente</label>
-          <select id="wiz-sale1">
-            <option value="nuevo">Cliente Nuevo (7%)</option>
-            <option value="antiguo">Antiguo Proy. Nuevo (5%)</option>
-            <option value="renovacion">Renovación (3.5%)</option>
-          </select>
-        </div>
+        <div class="field"><label>Tipo de Cliente</label><select id="wiz-sale1"><option value="nuevo">Cliente Nuevo (7%)</option><option value="antiguo">Antiguo Proy. Nuevo (5%)</option><option value="renovacion">Renovación (3.5%)</option></select></div>
       </div>
-      <h4 style="margin:10px 0 8px;">Elige un Blueprint (Punto de Partida)</h4>
+      <div class="micro" style="margin:10px 0 8px;">Blueprint de Partida</div>
       <div class="option-cards" id="wiz-blueprints">
         <div class="option-card selected" data-bp="formativo"><div class="option-card-title">Programa Formativo</div><div class="option-card-sub">Multi-mes, talleres + coaching + informes</div></div>
         <div class="option-card" data-bp="oneshot"><div class="option-card-title">Workshop One-Shot</div><div class="option-card-sub">1 mes, intervención puntual, 1 hito</div></div>
-        <div class="option-card" data-bp="hibrido"><div class="option-card-title">Híbrido con Cápsulas AV</div><div class="option-card-sub">Relatoría online + producción AV + DISC</div></div>
+        <div class="option-card" data-bp="hibrido"><div class="option-card-title">Híbrido con Cápsulas AV</div><div class="option-card-sub">Relatoría online + AV + DISC</div></div>
         <div class="option-card" data-bp="blanco"><div class="option-card-title">En Blanco Guiado</div><div class="option-card-sub">Solo parámetros base, 0 ítems</div></div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-        <button class="btn btn-primary" id="btn-create-from-wizard">Crear Valorización →</button>
+        <button class="btn btn-gold" id="btn-create-from-wizard">Crear Valorización →</button>
       </div>
     </div>
   </div>
 
-  <!-- PROPOSAL A4 MODAL -->
+  <!-- DOSSIER A4 MODAL -->
   <div class="modal-backdrop" id="proposal-modal">
     <div class="modal">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;" class="no-print">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;" class="no-print">
         <div class="segmented" id="proposal-mode">
-          <button data-pmode="cliente" class="active">Propuesta Comercial Cliente</button>
+          <button data-pmode="cliente" class="active">Dossier Cliente</button>
           <button data-pmode="comite">Vista Comité Interno</button>
         </div>
         <div style="display:flex;gap:8px;">
-          <button class="btn btn-primary" onclick="window.print()">Imprimir / PDF</button>
+          <button class="btn btn-gold" onclick="window.print()">Imprimir / PDF</button>
           <button class="btn" id="btn-close-proposal">Cerrar</button>
         </div>
       </div>
@@ -323,7 +294,7 @@
   <div class="modal-backdrop" id="catalogs-modal">
     <div class="modal">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h3 style="margin:0;">Catálogos Maestros</h3>
+        <h3 class="serif" style="font-size:22px;margin:0;">Catálogos Maestros</h3>
         <button class="btn" id="btn-close-catalogs">Cerrar</button>
       </div>
       <div class="segmented" id="cat-tabs" style="margin-bottom:12px;flex-wrap:wrap;">
@@ -332,11 +303,11 @@
         <button data-tab="reports">Informes</button>
         <button data-tab="travel">Viajes</button>
         <button data-tab="catering">Catering</button>
-        <button data-tab="json">JSON Avanzado</button>
+        <button data-tab="json">JSON</button>
       </div>
       <div id="cat-editor-body"></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-        <button class="btn btn-primary" id="btn-save-catalogs">Guardar Catálogos</button>
+        <button class="btn btn-gold" id="btn-save-catalogs">Guardar Catálogos</button>
       </div>
     </div>
   </div>
