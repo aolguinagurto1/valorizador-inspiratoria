@@ -120,7 +120,7 @@ def calculate_budget(budget: Dict[str, Any]) -> Dict[str, Any]:
     costo_participante_clp = precio_venta_clp / participants
     uf_per_hour_pax = (precio_venta_uf / (participants * max(total_fac_qty, 1.0))) if total_fac_qty > 0 else 0.0
 
-    margen_utilidad_uf = precio_neto_uf - variables_uf - fijos_uf
+    margen_utilidad_uf = precio_venta_uf - variables_uf - fijos_uf - reserva_uf - costos_venta_uf
     margen_utilidad_clp = margen_utilidad_uf * uf_rate
     margen_pct_venta = (margen_utilidad_uf / precio_venta_uf) * 100.0 if precio_venta_uf > 0 else 0.0
 
