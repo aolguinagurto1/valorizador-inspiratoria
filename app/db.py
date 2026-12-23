@@ -55,6 +55,9 @@ def init_db() -> None:
                     name TEXT NOT NULL,
                     client TEXT NOT NULL DEFAULT '',
                     share_token TEXT UNIQUE,
+                    status TEXT NOT NULL DEFAULT 'Borrador',
+                    reviewed_by TEXT NOT NULL DEFAULT '',
+                    reviewed_at TEXT NOT NULL DEFAULT '',
                     data_json TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
@@ -87,10 +90,16 @@ def init_db() -> None:
                 )
                 """
             )
-            # Idempotent migration for existing SQLite DBs without share_token
+            # Idempotent migration for existing SQLite DBs
             cols = [r["name"] for r in conn.execute("PRAGMA table_info(budgets)").fetchall()]
             if "share_token" not in cols:
                 conn.execute("ALTER TABLE budgets ADD COLUMN share_token TEXT")
+            if "status" not in cols:
+                conn.execute("ALTER TABLE budgets ADD COLUMN status TEXT NOT NULL DEFAULT 'Borrador'")
+            if "reviewed_by" not in cols:
+                conn.execute("ALTER TABLE budgets ADD COLUMN reviewed_by TEXT NOT NULL DEFAULT ''")
+            if "reviewed_at" not in cols:
+                conn.execute("ALTER TABLE budgets ADD COLUMN reviewed_at TEXT NOT NULL DEFAULT ''")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS catalogs (
@@ -188,7 +197,7 @@ def list_budgets() -> List[Dict[str, Any]]:
     conn = get_conn()
     try:
         rows = conn.execute(
-            "SELECT id, name, client, share_token, created_at, updated_at FROM budgets ORDER BY CASE WHEN name = 'BCH | Maestros gui 2027 v1' THEN 0 ELSE 1 END, updated_at DESC"
+            "SELECT id, name, client, share_token, status, reviewed_by, reviewed_at, created_at, updated_at FROM budgets ORDER BY CASE WHEN name = 'BCH | Maestros gui 2027 v1' THEN 0 ELSE 1 END, updated_at DESC"
         ).fetchall()
         return [dict(r) for r in rows]
     finally:
@@ -204,6 +213,9 @@ def _row_to_budget(row: Any) -> Optional[Dict[str, Any]]:
         "name": r["name"],
         "client": r["client"],
         "share_token": r.get("share_token") or "",
+        "status": r.get("status") or "Borrador",
+        "reviewed_by": r.get("reviewed_by") or "",
+        "reviewed_at": r.get("reviewed_at") or "",
         "created_at": r["created_at"],
         "updated_at": r["updated_at"],
         "data": json.loads(r["data_json"]),
@@ -271,6 +283,24 @@ def update_budget(budget_id: int, data: Dict[str, Any]) -> Optional[Dict[str, An
         cur = conn.execute(
             f"UPDATE budgets SET name = {p}, client = {p}, data_json = {p}, updated_at = {p} WHERE id = {p}",
             (name, client, json.dumps(data, ensure_ascii=False), now, budget_id),
+        )
+        conn.commit()
+        if cur.rowcount == 0:
+            return None
+        return get_budget(budget_id)
+    finally:
+        conn.close()
+
+
+def update_budget_status(budget_id: int, status: str, reviewed_by: str = "") -> Optional[Dict[str, Any]]:
+    conn = get_conn()
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        p = _ph()
+        rev_at = now if reviewed_by else ""
+        cur = conn.execute(
+            f"UPDATE budgets SET status = {p}, reviewed_by = {p}, reviewed_at = {p}, updated_at = {p} WHERE id = {p}",
+            (status, reviewed_by, rev_at, now, budget_id),
         )
         conn.commit()
         if cur.rowcount == 0:

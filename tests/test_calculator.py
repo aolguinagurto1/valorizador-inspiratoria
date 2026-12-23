@@ -42,9 +42,9 @@ def test_bch_maestros_gui_2027_v1_exact_formulas():
     # Costo/Participante = Precio Venta / 15 = 48.4135 UF
     assert abs(res["costo_participante"]["uf"] - 48.4135) < 1e-4
 
-    # Margen Utilidad = Precio Neto - Variables - Fijos = 248.6941 UF (34.25% de Precio Venta)
-    assert abs(res["margen_utilidad"]["uf"] - 248.6941) < 1e-4
-    assert abs(res["margen_utilidad"]["pct_precio_venta"] - 34.25) < 0.02
+    # Margen Utilidad = Precio Venta - Variables - Fijos - Reserva - Comisiones = 223.1023 UF (30.72% de Precio Venta)
+    assert abs(res["margen_utilidad"]["uf"] - 223.1023) < 1e-4
+    assert abs(res["margen_utilidad"]["pct_precio_venta"] - 30.72) < 0.02
 
 
 def test_api_crud_and_calculate():
