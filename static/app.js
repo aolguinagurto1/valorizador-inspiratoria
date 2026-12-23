@@ -8,6 +8,9 @@ let selectedBlueprint = 'formativo';
 let proposalMode = 'cliente';
 let drawerType = null;
 let lastHeroVal = 0;
+let isNewDraftGated = false;
+let liveIndicadores = { uf: 38500, usd: 980, cop: 4.3052, date: '', source: 'fallback' };
+let currentStatus = 'Borrador';
 
 const fmtUF = (v) => `${Number(v || 0).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} UF`;
 const fmtCLP = (v) => `$${Number(v || 0).toLocaleString('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} CLP`;
@@ -55,8 +58,35 @@ async function api(url, opts = {}) {
   return res.json();
 }
 
+function isEncuadreComplete() {
+  return Boolean(
+    currentBudget &&
+    (currentBudget.name || '').trim().length > 0 &&
+    (currentBudget.client || '').trim().length > 0 &&
+    Number(currentBudget.participants || 0) >= 1 &&
+    Number(currentBudget.months || 0) > 0
+  );
+}
+
+function updateChapterLocks() {
+  const locked = isNewDraftGated && !isEncuadreComplete();
+  document.querySelectorAll('#steps-nav .chapter-btn').forEach((b) => {
+    const step = Number(b.dataset.step);
+    const isLocked = locked && step > 1;
+    b.dataset.locked = isLocked ? '1' : '0';
+    b.style.opacity = isLocked ? '0.5' : '1';
+    const countEl = b.querySelector('.chapter-count');
+    if (countEl && isLocked) countEl.textContent = '🔒';
+  });
+}
+
 function goToStep(step) {
-  activeStep = Math.max(1, Math.min(7, Number(step)));
+  const target = Math.max(1, Math.min(7, Number(step)));
+  if (target > 1 && isNewDraftGated && !isEncuadreComplete()) {
+    showToast('Completa Nombre, Cliente, Participantes y Meses en 01 Encuadre para desbloquear.');
+    return;
+  }
+  activeStep = target;
   document.querySelectorAll('#steps-nav .chapter-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.step) === activeStep));
   document.querySelectorAll('.step-panel').forEach((p) => p.classList.toggle('active', Number(p.dataset.step) === activeStep));
   document.getElementById('btn-prev-step').disabled = activeStep === 1;
@@ -271,7 +301,10 @@ function bindBudgetToForm() {
   document.getElementById('p-billing').value = b.billing_milestones || '40% / 30% / 30%';
 
   const c = b.commissions || {};
-  document.querySelectorAll('#sale1-cards .option-card').forEach((el) => el.classList.toggle('selected', el.dataset.sale1 === (c.sale1_type || 'renovacion')));
+  const s1Type = c.sale1_type || 'renovacion';
+  const s1Sel = document.getElementById('c-sale1-select');
+  if (s1Sel) s1Sel.value = s1Type;
+  document.querySelectorAll('#sale1-cards .option-card').forEach((el) => el.classList.toggle('selected', el.dataset.sale1 === s1Type));
   document.querySelectorAll('#projtype-cards .option-card').forEach((el) => el.classList.toggle('selected', el.dataset.ptype === (c.project_type || 'educativo')));
   document.getElementById('c-sale1-rate').value = c.sale1_rate ?? 0.035;
   document.getElementById('c-sale2-rate').value = c.sale2_rate ?? 0;
@@ -337,6 +370,7 @@ function readFormToBudget() {
 
 async function recalc() {
   readFormToBudget();
+  updateChapterLocks();
   lastCalc = await api('/api/calculate', { method: 'POST', body: JSON.stringify(currentBudget) });
   renderCockpit(lastCalc);
   renderBlueprintStage(lastCalc);
@@ -468,7 +502,12 @@ async function loadBudget(id) {
   const res = await api(`/api/budgets/${id}`);
   currentBudgetId = res.id;
   currentBudget = res.data;
+  currentStatus = res.status || 'Borrador';
+  const stSel = document.getElementById('budget-status');
+  if (stSel) stSel.value = currentStatus;
+  isNewDraftGated = false;
   bindBudgetToForm();
+  updateChapterLocks();
   lastCalc = res.calculation;
   renderCockpit(lastCalc);
   renderBlueprintStage(lastCalc);
@@ -542,6 +581,28 @@ async function init() {
   }
 
   masterCatalogs = await api('/api/catalogs');
+  liveIndicadores = await api('/api/indicadores').catch(() => liveIndicadores);
+  const indMeta = document.getElementById('ind-meta');
+  if (indMeta) indMeta.textContent = `Fuente: ${liveIndicadores.source} (${liveIndicadores.date || 'hoy'})`;
+
+  const toggleManual = document.getElementById('toggle-manual-rates');
+  if (toggleManual) {
+    toggleManual.addEventListener('change', (e) => {
+      const ro = !e.target.checked;
+      ['r-uf', 'r-usd', 'r-cop'].forEach((id) => { document.getElementById(id).readOnly = ro; });
+    });
+  }
+
+  const s1Select = document.getElementById('c-sale1-select');
+  if (s1Select) {
+    s1Select.addEventListener('change', (e) => {
+      const map = { nuevo: 0.07, antiguo: 0.05, renovacion: 0.035 };
+      document.getElementById('c-sale1-rate').value = map[e.target.value] ?? 0.035;
+      document.querySelectorAll('#sale1-cards .option-card').forEach((c) => c.classList.toggle('selected', c.dataset.sale1 === e.target.value));
+      setDirty(true); recalc();
+    });
+  }
+
   await loadBudgetsList();
 
   // More menu (⋯) & Share
@@ -671,11 +732,89 @@ async function init() {
   document.getElementById('btn-add-mat-free').addEventListener('click', () => { currentBudget.materials.push({ code: 'LIBRE', name: 'Material Libre', clp: 0, qty: 1, tax: 'EXENTA' }); setDirty(true); renderAllLists(); recalc(); });
   document.getElementById('btn-add-rep-free').addEventListener('click', () => { currentBudget.reports.push({ code: 'LIBRE', name: 'Informe Libre', clp: 0, qty: 1, tax: 'EXENTA' }); setDirty(true); renderAllLists(); recalc(); });
 
-  // Wizard Modal & Cmd+K
-  const openWizard = () => document.getElementById('wizard-modal').classList.add('open');
-  document.getElementById('btn-wizard').addEventListener('click', openWizard);
+  // + Nueva Valorización -> directo a 01 Encuadre con capítulos 02-07 bloqueados
+  const startNewGated = () => {
+    currentBudgetId = null;
+    isNewDraftGated = true;
+    currentStatus = 'Borrador';
+    document.getElementById('budget-status').value = 'Borrador';
+    currentBudget = {
+      name: '', client: '', participants: 15, months: 4, markup: 0.61, margin_mode: 'markup',
+      reserve_rate: 0.10, payment_milestones: 3, clp_inflation_pct: 0, execution_year: 2027,
+      bh_gross_up: false, tax_regime: 'exento_otec', validity_days: 30, contract_currency: 'UF',
+      billing_milestones: '40% / 30% / 30%',
+      rates: { uf: liveIndicadores.uf, usd: liveIndicadores.usd, cop: liveIndicadores.cop },
+      commissions: { sale1_type: 'nuevo', sale1_rate: 0.07, sale2_rate: 0, project_type: 'educativo', jefe_proyecto: 0.10, coordinacion: 0.03, finanzas: 0.03, comunicaciones: 0.02, diseno_grafico: 0.015 },
+      facilitators: [], audiovisual: [], materials: [], reports: [], travel: [], catering: [],
+      fixed_costs: { software_annual: 5952000, software_projects: 10, structure_annual: 91011432.68, structure_projects: 10, class_override: null },
+    };
+    bindBudgetToForm();
+    updateChapterLocks();
+    goToStep(1);
+    recalc();
+    showToast('Completa 01 Encuadre para desbloquear los capítulos');
+  };
+  document.getElementById('btn-wizard').addEventListener('click', startNewGated);
   document.getElementById('btn-close-wizard').addEventListener('click', () => document.getElementById('wizard-modal').classList.remove('open'));
-  document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openWizard(); } });
+  document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); startNewGated(); } });
+
+  // Estado + Modal único de revisión final (Bloque 3)
+  const openReviewModal = () => {
+    const c = lastCalc;
+    const isManualUF = Math.abs(currentBudget.rates.uf - liveIndicadores.uf) > 100;
+    const zeroItems = [];
+    ['facilitators', 'audiovisual', 'materials', 'reports', 'travel', 'catering'].forEach((k) => {
+      (currentBudget[k] || []).forEach((it) => {
+        const val = k === 'facilitators' ? Number(it.uf || 0) : Number(it.clp || 0);
+        if (val <= 0) zeroItems.push(`${it.code || 'LIBRE'} ${it.name}`);
+      });
+    });
+    const hasWarns = isManualUF || zeroItems.length > 0 || c.margen_utilidad.pct_precio_venta < 15;
+    document.getElementById('review-checks').innerHTML = `
+      <div class="summary-line"><span>${isManualUF ? '⚠️' : '✓'} Valor UF usado</span><span class="mono">${fmtCLP(currentBudget.rates.uf)} (${isManualUF ? 'Proyectada / Manual' : 'En vivo'})</span></div>
+      <div class="summary-line"><span>✓ Tipo de cliente</span><span class="mono">${currentBudget.commissions.sale1_type} (${(currentBudget.commissions.sale1_rate * 100).toFixed(1)}%)</span></div>
+      <div class="summary-line"><span>${c.margen_utilidad.pct_precio_venta < 15 ? '⚠️' : '✓'} Margen Real</span><span class="mono">${fmtUF(c.precio_venta.uf)} − ${fmtUF(c.variables.uf)} − ${fmtUF(c.fijos.uf)} − ${fmtUF(c.reserva.uf)} − ${fmtUF(c.costos_venta.uf)} = <strong>${fmtUF(c.margen_utilidad.uf)} (${c.margen_utilidad.pct_precio_venta}%)</strong></span></div>
+      <div class="summary-line"><span>✓ Participantes y duración</span><span class="mono">${currentBudget.participants} pax · ${currentBudget.months} meses</span></div>
+      <div class="summary-line" style="${zeroItems.length ? 'color:var(--danger);font-weight:700;' : ''}"><span>${zeroItems.length ? '🔴 Ítems con costo $0 / 0 UF' : '✓ Sin ítems en $0'}</span><span class="mono">${zeroItems.length ? zeroItems.join(', ') : 'OK'}</span></div>
+    `;
+    const warnBox = document.getElementById('review-warn-box');
+    const confirmBtn = document.getElementById('btn-confirm-send');
+    warnBox.style.display = hasWarns ? 'block' : 'none';
+    document.getElementById('review-by-input').value = '';
+    document.getElementById('review-accept-chk').checked = false;
+    const syncBtn = () => {
+      confirmBtn.disabled = hasWarns && !(document.getElementById('review-by-input').value.trim() && document.getElementById('review-accept-chk').checked);
+    };
+    document.getElementById('review-by-input').oninput = syncBtn;
+    document.getElementById('review-accept-chk').onchange = syncBtn;
+    syncBtn();
+    document.getElementById('review-modal').classList.add('open');
+  };
+
+  document.getElementById('budget-status').addEventListener('change', async (e) => {
+    const nextStatus = e.target.value;
+    if (currentStatus === 'Borrador' && nextStatus === 'Enviada al cliente') {
+      e.target.value = currentStatus;
+      openReviewModal();
+      return;
+    }
+    if (currentBudgetId) {
+      await api(`/api/budgets/${currentBudgetId}/status`, { method: 'POST', body: JSON.stringify({ status: nextStatus }) });
+      currentStatus = nextStatus;
+      showToast(`Estado actualizado a ${nextStatus}`);
+    }
+  });
+  document.getElementById('btn-close-review').addEventListener('click', () => document.getElementById('review-modal').classList.remove('open'));
+  document.getElementById('btn-confirm-send').addEventListener('click', async () => {
+    const revBy = document.getElementById('review-by-input').value.trim() || 'Equipo Comercial';
+    if (currentBudgetId) {
+      await api(`/api/budgets/${currentBudgetId}/status`, { method: 'POST', body: JSON.stringify({ status: 'Enviada al cliente', reviewed_by: revBy }) });
+    }
+    currentStatus = 'Enviada al cliente';
+    document.getElementById('budget-status').value = 'Enviada al cliente';
+    document.getElementById('review-modal').classList.remove('open');
+    showToast('Marcada como Enviada al cliente');
+  });
   document.querySelectorAll('#wiz-blueprints .option-card').forEach((c) => {
     c.addEventListener('click', () => {
       document.querySelectorAll('#wiz-blueprints .option-card').forEach((x) => x.classList.remove('selected'));

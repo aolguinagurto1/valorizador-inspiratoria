@@ -1,4 +1,8 @@
+import json
 import os
+import time
+import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict
 
@@ -18,6 +22,7 @@ from app.db import (
     init_db,
     list_budgets,
     update_budget,
+    update_budget_status,
     update_master_catalogs,
 )
 
@@ -40,6 +45,49 @@ async def add_no_cache_headers(request: Request, call_next):
 @app.on_event("startup")
 def on_startup() -> None:
     init_db()
+
+
+_INDICADORES_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
+
+
+@app.get("/api/indicadores")
+def api_indicadores() -> Dict[str, Any]:
+    now_ts = time.time()
+    if _INDICADORES_CACHE["data"] and (now_ts - _INDICADORES_CACHE["ts"]) < 3600:
+        return _INDICADORES_CACHE["data"]
+    try:
+        req = urllib.request.Request("https://mindicador.cl/api", headers={"User-Agent": "ValorizadorInspiratoria/1.0"})
+        with urllib.request.urlopen(req, timeout=3.0) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        data = {
+            "uf": float(raw["uf"]["valor"]),
+            "usd": float(raw["dolar"]["valor"]),
+            "cop": 4.3052,
+            "date": raw["uf"].get("fecha", datetime.now(timezone.utc).isoformat())[:10],
+            "source": "mindicador.cl",
+        }
+        _INDICADORES_CACHE["ts"] = now_ts
+        _INDICADORES_CACHE["data"] = data
+        return data
+    except Exception:
+        return {
+            "uf": 38500.0,
+            "usd": 980.0,
+            "cop": 4.3052,
+            "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            "source": "fallback",
+        }
+
+
+@app.post("/api/budgets/{budget_id}/status")
+def api_update_budget_status(budget_id: int, payload: Dict[str, Any]):
+    status = str(payload.get("status", "Borrador"))
+    reviewed_by = str(payload.get("reviewed_by", "")).strip()
+    updated = update_budget_status(budget_id, status, reviewed_by)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Presupuesto no encontrado")
+    updated["calculation"] = calculate_budget(updated["data"])
+    return updated
 
 
 @app.get("/api/health")

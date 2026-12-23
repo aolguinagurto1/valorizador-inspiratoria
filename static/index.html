@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Valorizador Inspiratoria — Personas, aprendizaje y tecnología</title>
   <link rel="icon" type="image/png" href="/static/logo-inspiratoria.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=20261222-inspiratoria-v5" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261222-inspiratoria-v6" />
 </head>
 <body>
   <header class="topbar no-print">
@@ -13,8 +13,14 @@
       <div class="brand">
         <img src="/static/logo-inspiratoria.png" alt="Inspiratoria" style="height:26px;width:auto;object-fit:contain;" />
       </div>
-      <select id="budget-select" title="Seleccionar colección" style="min-width:210px;"></select>
-      <button class="btn btn-gold" id="btn-wizard">+ Nueva Valorización (⌘K)</button>
+      <select id="budget-select" title="Seleccionar colección" style="min-width:200px;"></select>
+      <select id="budget-status" class="internal-only" title="Estado de la valorización">
+        <option value="Borrador">Borrador</option>
+        <option value="Enviada al cliente">Enviada al cliente</option>
+        <option value="Aprobada">Aprobada</option>
+        <option value="Rechazada">Rechazada</option>
+      </select>
+      <button class="btn btn-gold" id="btn-wizard">+ Nueva Valorización</button>
       <span id="save-status" class="status-pill"><span class="status-dot"></span><span>Guardado</span></span>
     </div>
     <div class="topbar-actions">
@@ -101,11 +107,33 @@
             <div class="slider-row"><input type="range" id="p-reserve-range" min="0" max="0.30" step="0.01" /><input type="number" id="p-reserve" step="0.01" /></div>
           </div>
         </div>
-        <div class="grid-4">
+        <div class="stage-card internal-only" style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <div class="micro">1. Indicadores Automáticos</div>
+              <div id="ind-meta" style="font-size:11.5px;color:var(--muted);">Cargando indicadores...</div>
+            </div>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+              <input type="checkbox" id="toggle-manual-rates" /> Editar manualmente
+            </label>
+          </div>
+          <div class="grid-3">
+            <div class="field"><label>Valor UF (CLP)</label><input type="number" id="r-uf" step="0.01" class="mono" readonly /></div>
+            <div class="field"><label>Valor USD (CLP)</label><input type="number" id="r-usd" step="0.01" class="mono" readonly /></div>
+            <div class="field"><label>Valor COP</label><input type="number" id="r-cop" step="0.0001" class="mono" readonly /></div>
+          </div>
+        </div>
+
+        <div class="grid-2 internal-only">
+          <div class="field">
+            <label>2. Tipo de Cliente (Comisión Venta 1)</label>
+            <select id="c-sale1-select">
+              <option value="nuevo">Nuevo (7%)</option>
+              <option value="antiguo">Antiguo, proyecto nuevo (5%)</option>
+              <option value="renovacion">Antiguo, renovación (3.5%)</option>
+            </select>
+          </div>
           <div class="field"><label>Hitos de Pago</label><input type="number" id="p-milestones" min="1" /></div>
-          <div class="field"><label>Tasa UF (CLP)</label><input type="number" id="r-uf" step="0.01" class="mono" /></div>
-          <div class="field"><label>Tasa USD (CLP)</label><input type="number" id="r-usd" step="0.01" class="mono" /></div>
-          <div class="field"><label>Tasa COP</label><input type="number" id="r-cop" step="0.0001" class="mono" /></div>
         </div>
         <div class="grid-4 internal-only">
           <div class="field"><label>Reajuste IPC Costos CLP (%)</label><input type="number" id="p-clp-inf" step="0.5" value="0" class="mono" /></div>
@@ -360,7 +388,30 @@
     </div>
   </div>
 
+  <!-- REVIEW MODAL (BLOQUE 3) -->
+  <div class="modal-backdrop" id="review-modal">
+    <div class="modal" style="width:min(680px,100%);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div>
+          <div class="micro">Revisión Final antes de Enviar</div>
+          <h3 style="font-size:22px;margin:2px 0 0;">Checklist de Control Comercial</h3>
+        </div>
+        <button class="btn" id="btn-close-review">Cancelar</button>
+      </div>
+      <div id="review-checks" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
+      <div id="review-warn-box" style="display:none;background:var(--warning-soft);border:1px solid var(--warning);border-radius:12px;padding:12px;margin-bottom:14px;">
+        <div class="field"><label>Revisado por (Nombre)</label><input type="text" id="review-by-input" placeholder="Ej: Sofía / Director Comercial" /></div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
+          <input type="checkbox" id="review-accept-chk" /> Revisé los puntos marcados y los acepto de todas formas
+        </label>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn btn-gold" id="btn-confirm-send">Marcar como Enviada</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toast-container"></div>
-  <script src="/static/app.js?v=20261222-inspiratoria-v5"></script>
+  <script src="/static/app.js?v=20261222-inspiratoria-v6"></script>
 </body>
 </html>
