@@ -132,3 +132,38 @@ def test_idempotent_seed_and_extended_catalogs():
     assert "FAC34" in fac_codes
     assert "FAC41" in fac_codes
     assert len(fac_codes) == len(set(fac_codes))
+
+
+def test_legacy_budgets_table_migration(tmp_path, monkeypatch):
+    import sqlite3
+    import app.db as db_mod
+
+    legacy_db = str(tmp_path / "legacy.db")
+    monkeypatch.setenv("SQLITE_PATH", legacy_db)
+    monkeypatch.setattr(db_mod, "IS_POSTGRES", False)
+
+    # Create legacy budgets table WITHOUT share_token, status, reviewed_by, reviewed_at
+    conn = sqlite3.connect(legacy_db)
+    conn.execute(
+        """
+        CREATE TABLE budgets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            client TEXT NOT NULL DEFAULT '',
+            data_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    db_mod.init_db()
+    rows = db_mod.list_budgets()
+    assert len(rows) >= 1
+    assert rows[0]["status"] == "Borrador"
+    created = db_mod.create_budget(get_default_bch_budget())
+    assert created["status"] == "Borrador"
+    updated = db_mod.update_budget(created["id"], {**created["data"], "status": "Aprobada", "reviewed_by": "QA"})
+    assert updated["status"] == "Aprobada"

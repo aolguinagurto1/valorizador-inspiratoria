@@ -65,6 +65,12 @@ def init_db() -> None:
                 )
                 """
             )
+            # Idempotent migrations for pre-existing Postgres tables
+            conn.execute("ALTER TABLE budgets ADD COLUMN IF NOT EXISTS client TEXT NOT NULL DEFAULT ''")
+            conn.execute("ALTER TABLE budgets ADD COLUMN IF NOT EXISTS share_token TEXT")
+            conn.execute("ALTER TABLE budgets ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'Borrador'")
+            conn.execute("ALTER TABLE budgets ADD COLUMN IF NOT EXISTS reviewed_by TEXT NOT NULL DEFAULT ''")
+            conn.execute("ALTER TABLE budgets ADD COLUMN IF NOT EXISTS reviewed_at TEXT NOT NULL DEFAULT ''")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS catalogs (
