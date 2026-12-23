@@ -704,11 +704,8 @@ async function init() {
     });
   }
 
-  await loadBudgetsList();
-  showHub();
-
-  // Hub navigation & filters
-  document.getElementById('btn-back-hub').addEventListener('click', async () => { await loadBudgetsList(); showHub(); });
+  // Hub navigation & filters (bound BEFORE data fetch so buttons always work)
+  document.getElementById('btn-back-hub').addEventListener('click', async () => { await loadBudgetsList().catch(() => {}); showHub(); });
   document.getElementById('hub-btn-theme').addEventListener('click', () => document.getElementById('btn-theme').click());
   document.getElementById('hub-btn-new').addEventListener('click', () => { showEditor(); document.getElementById('btn-wizard').click(); });
   document.getElementById('hub-btn-compare').addEventListener('click', () => document.getElementById('btn-compare').click());
@@ -716,6 +713,14 @@ async function init() {
     document.getElementById(id).addEventListener('input', renderHubTable);
     document.getElementById(id).addEventListener('change', renderHubTable);
   });
+
+  try {
+    await loadBudgetsList();
+    showHub();
+  } catch (err) {
+    console.error('Error cargando valorizaciones:', err);
+    document.getElementById('hub-table-body').innerHTML = `<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--danger);">Error al cargar valorizaciones. Puedes crear una nueva con "+ Nueva Valorización".</td></tr>`;
+  }
 
   // More menu (⋯) & Share
   document.getElementById('btn-more').addEventListener('click', () => document.getElementById('more-menu').classList.toggle('open'));
