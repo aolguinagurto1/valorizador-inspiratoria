@@ -5,14 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Valorizador Inspiratoria — Personas, aprendizaje y tecnología</title>
   <link rel="icon" type="image/png" href="/static/logo-inspiratoria.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=20261222-inspiratoria-v4" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261222-inspiratoria-v5" />
 </head>
 <body>
   <header class="topbar no-print">
     <div class="topbar-left">
       <div class="brand">
         <img src="/static/logo-inspiratoria.png" alt="Inspiratoria" style="height:26px;width:auto;object-fit:contain;" />
-        <span class="brand-title">Valorizador</span>
       </div>
       <select id="budget-select" title="Seleccionar colección" style="min-width:210px;"></select>
       <button class="btn btn-gold" id="btn-wizard">+ Nueva Valorización (⌘K)</button>
@@ -27,8 +26,8 @@
       </div>
       <button class="btn" id="btn-theme" title="Cambiar tema">◐</button>
       <button class="btn btn-gold internal-only" id="btn-save">Guardar</button>
-      <button class="btn internal-only" id="btn-share" title="Copiar link seguro para el cliente">Compartir</button>
-      <button class="btn" id="btn-proposal">Dossier A4</button>
+      <button class="btn btn-dark internal-only" id="btn-share" title="Copiar link seguro para el cliente">Compartir</button>
+      <button class="btn btn-dark" id="btn-proposal">Dossier A4</button>
       <div class="dropdown-wrap internal-only">
         <button class="btn" id="btn-more" title="Más acciones">⋯</button>
         <div class="dropdown-menu" id="more-menu">
@@ -48,13 +47,13 @@
       <div class="panel" style="padding:14px;">
         <div class="micro" style="margin-bottom:10px;">Capítulos</div>
         <nav id="steps-nav" style="display:flex;flex-direction:column;gap:4px;">
-          <button class="chapter-btn active" data-step="1"><span>01 Encuadre</span><span class="chapter-count" id="nav-sub-1">Base</span></button>
-          <button class="chapter-btn" data-step="2"><span>02 Arq. Humana</span><span class="chapter-count" id="nav-sub-2">0</span></button>
-          <button class="chapter-btn" data-step="3"><span>03 Producción AV</span><span class="chapter-count" id="nav-sub-3">0</span></button>
-          <button class="chapter-btn" data-step="4"><span>04 Exp. &amp; Kits</span><span class="chapter-count" id="nav-sub-4">0</span></button>
-          <button class="chapter-btn" data-step="5"><span>05 Informes</span><span class="chapter-count" id="nav-sub-5">0</span></button>
-          <button class="chapter-btn" data-step="6"><span>06 Logística</span><span class="chapter-count" id="nav-sub-6">0</span></button>
-          <button class="chapter-btn" data-step="7"><span>07 Ing. Financiera</span><span class="chapter-count" id="nav-sub-7">Clase</span></button>
+          <button class="chapter-btn active" data-step="1"><span>● 01 Encuadre</span><span class="chapter-count" id="nav-sub-1">Base</span></button>
+          <button class="chapter-btn" data-step="2"><span>● 02 Arq. Humana</span><span class="chapter-count" id="nav-sub-2">0</span></button>
+          <button class="chapter-btn" data-step="3"><span>● 03 Producción AV</span><span class="chapter-count" id="nav-sub-3">0</span></button>
+          <button class="chapter-btn" data-step="4"><span>● 04 Exp. &amp; Kits</span><span class="chapter-count" id="nav-sub-4">0</span></button>
+          <button class="chapter-btn" data-step="5"><span>● 05 Informes</span><span class="chapter-count" id="nav-sub-5">0</span></button>
+          <button class="chapter-btn" data-step="6"><span>● 06 Logística</span><span class="chapter-count" id="nav-sub-6">0</span></button>
+          <button class="chapter-btn" data-step="7"><span>● 07 Ing. Financiera</span><span class="chapter-count" id="nav-sub-7">Clase</span></button>
         </nav>
       </div>
       <div class="panel internal-only" style="padding:14px;">
@@ -362,6 +361,6 @@
   </div>
 
   <div class="toast-container" id="toast-container"></div>
-  <script src="/static/app.js?v=20261222-inspiratoria-v4"></script>
+  <script src="/static/app.js?v=20261222-inspiratoria-v5"></script>
 </body>
 </html>

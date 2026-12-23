@@ -387,7 +387,7 @@ function renderCockpit(c) {
       </div>
       <div class="kpi-mini internal-only">
         <div class="micro">Margen Utilidad</div>
-        <div class="kpi-mini-val mono" style="color:var(--gold);">${c.margen_utilidad.pct_precio_venta}%</div>
+        <div class="kpi-mini-val serif-italic" style="color:var(--accent);font-size:18px;">${c.margen_utilidad.pct_precio_venta}%</div>
       </div>
     </div>
 
