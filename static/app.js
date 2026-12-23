@@ -9,7 +9,7 @@ let proposalMode = 'cliente';
 let drawerType = null;
 let lastHeroVal = 0;
 
-const fmtUF = (v) => `${Number(v || 0).toLocaleString('es-CL', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} UF`;
+const fmtUF = (v) => `${Number(v || 0).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} UF`;
 const fmtCLP = (v) => `$${Number(v || 0).toLocaleString('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} CLP`;
 const fmtUSD = (v) => `US$${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -565,7 +565,7 @@ async function init() {
       const [a, b] = await Promise.all([api(`/api/budgets/${document.getElementById('cmp-a').value}`), api(`/api/budgets/${document.getElementById('cmp-b').value}`)]);
       const dUF = b.calculation.precio_venta.uf - a.calculation.precio_venta.uf;
       document.getElementById('compare-body').innerHTML = `
-        <div class="summary-line"><span>Precio Venta</span><span class="mono">${fmtUF(a.calculation.precio_venta.uf)} vs ${fmtUF(b.calculation.precio_venta.uf)} (Δ ${dUF >= 0 ? '+' : ''}${dUF.toFixed(4)} UF)</span></div>
+        <div class="summary-line"><span>Precio Venta</span><span class="mono">${fmtUF(a.calculation.precio_venta.uf)} vs ${fmtUF(b.calculation.precio_venta.uf)} (Δ ${dUF >= 0 ? '+' : ''}${dUF.toFixed(2)} UF)</span></div>
         <div class="summary-line"><span>Por Participante</span><span class="mono">${fmtUF(a.calculation.costo_participante.uf)} vs ${fmtUF(b.calculation.costo_participante.uf)}</span></div>
         <div class="summary-line"><span>Margen %</span><span class="mono">${a.calculation.margen_utilidad.pct_precio_venta}% vs ${b.calculation.margen_utilidad.pct_precio_venta}%</span></div>
       `;
