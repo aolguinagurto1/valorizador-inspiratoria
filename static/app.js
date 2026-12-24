@@ -9,12 +9,18 @@ let proposalMode = 'cliente';
 let drawerType = null;
 let lastHeroVal = 0;
 let isNewDraftGated = false;
-let liveIndicadores = { uf: 38500, usd: 980, cop: 4.3052, date: '', source: 'fallback' };
+let liveIndicadores = { uf: 38500, usd: 980, cop: 4.3052, date: '', source: 'referencial' };
 let currentStatus = 'Borrador';
 
 const fmtUF = (v) => `${Number(v || 0).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} UF`;
-const fmtCLP = (v) => `$${Number(v || 0).toLocaleString('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} CLP`;
+const fmtCLP = (v) => `$${Number(v || 0).toLocaleString('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 const fmtUSD = (v) => `US$${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmtPct = (v) => `${Number(v || 0).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+const fmtDateCL = (iso) => {
+  const s = String(iso || '').slice(0, 10);
+  const [y, m, d] = s.split('-');
+  return y && m && d ? `${d}-${m}-${y}` : s;
+};
 
 function fmtHero(obj) {
   if (!obj) return '—';
@@ -302,8 +308,6 @@ function bindBudgetToForm() {
 
   const c = b.commissions || {};
   const s1Type = c.sale1_type || 'renovacion';
-  const s1Sel = document.getElementById('c-sale1-select');
-  if (s1Sel) s1Sel.value = s1Type;
   document.querySelectorAll('#sale1-cards .option-card').forEach((el) => el.classList.toggle('selected', el.dataset.sale1 === s1Type));
   document.querySelectorAll('#projtype-cards .option-card').forEach((el) => el.classList.toggle('selected', el.dataset.ptype === (c.project_type || 'educativo')));
   document.getElementById('c-sale1-rate').value = c.sale1_rate ?? 0.035;
@@ -421,7 +425,7 @@ function renderCockpit(c) {
       </div>
       <div class="kpi-mini internal-only">
         <div class="micro">Margen Utilidad</div>
-        <div class="kpi-mini-val serif-italic" style="color:var(--accent);font-size:18px;">${c.margen_utilidad.pct_precio_venta}%</div>
+        <div class="kpi-mini-val serif-italic" style="color:var(--accent);font-size:18px;">${fmtPct(c.margen_utilidad.pct_precio_venta)}</div>
       </div>
     </div>
 
@@ -443,6 +447,7 @@ function renderCockpit(c) {
     <div class="internal-only" style="font-size:11.5px;color:var(--muted);background:var(--bg-subtle);padding:10px;border-radius:10px;">
       <div><strong>Venta / hito (${currentBudget.payment_milestones}):</strong> <span class="mono">${fmtCLP(c.commissions_detail.venta_por_hito_clp)}</span></div>
       <div><strong>Operación / mes (${currentBudget.months}m):</strong> <span class="mono">${fmtCLP(c.commissions_detail.ops_por_mes_clp)}</span></div>
+      <div style="margin-top:4px;"><strong>Costo real:</strong> <span>${currentBudget.real_costs_clp > 0 ? fmtCLP(currentBudget.real_costs_clp) : 'Sin costos reales registrados'}</span></div>
     </div>
   `;
 
@@ -542,8 +547,8 @@ function renderHubTable() {
             <td style="padding:12px 16px;">${b.name}</td>
             <td style="padding:12px 16px;">${statusBadgeHTML(b.status)}</td>
             <td style="padding:12px 16px;" class="mono">${fmtUF(b.precio_venta_uf)}<div style="font-size:11px;color:var(--muted);">${fmtCLP(b.precio_venta_clp)}</div></td>
-            <td style="padding:12px 16px;" class="mono">${Number(b.margen_pct || 0).toFixed(2)}%</td>
-            <td style="padding:12px 16px;font-size:12px;color:var(--muted);" class="mono">${dt}</td>
+            <td style="padding:12px 16px;" class="mono">${fmtPct(b.margen_pct || 0)}</td>
+            <td style="padding:12px 16px;font-size:12px;color:var(--muted);" class="mono">${fmtDateCL(dt)}</td>
             <td style="padding:12px 16px;" class="mono">${ver}</td>
             <td style="padding:12px 16px;text-align:right;white-space:nowrap;">
               <button class="btn btn-gold btn-sm" data-hub-open="${b.id}">Abrir</button>
@@ -588,6 +593,23 @@ async function loadBudgetsList(selectId = null) {
   }
 }
 
+function updateIndMetaLabel() {
+  const indMeta = document.getElementById('ind-meta');
+  if (!indMeta || !currentBudget) return;
+  const savedUf = Number(currentBudget.rates?.uf || 0);
+  if (liveIndicadores.source === 'mindicador.cl') {
+    if (Math.abs(savedUf - liveIndicadores.uf) < 1) {
+      const [y, m, d] = (liveIndicadores.date || '').split('-');
+      const fmtDate = y && m && d ? `${d}/${m}/${y}` : 'hoy';
+      indMeta.textContent = `Fuente: mindicador.cl (en vivo · ${fmtDate})`;
+    } else {
+      indMeta.textContent = 'Fuente: valor guardado (verificar manualmente)';
+    }
+  } else {
+    indMeta.textContent = 'Fuente: referencial, verificar manualmente';
+  }
+}
+
 async function loadBudget(id) {
   const res = await api(`/api/budgets/${id}`);
   currentBudgetId = res.id;
@@ -597,6 +619,7 @@ async function loadBudget(id) {
   if (stSel) stSel.value = currentStatus;
   isNewDraftGated = false;
   bindBudgetToForm();
+  updateIndMetaLabel();
   updateChapterLocks();
   lastCalc = res.calculation;
   renderCockpit(lastCalc);
@@ -671,20 +694,36 @@ async function init() {
   }
 
   masterCatalogs = await api('/api/catalogs');
-  // Fetch mindicador.cl directly from frontend with localStorage cache + fallback
+  // Fetch mindicador.cl (UF/USD) + open.er-api.com (COP) with same-day localStorage cache
   try {
+    const todayStr = new Date().toISOString().slice(0, 10);
     const cached = JSON.parse(localStorage.getItem('vi_mindicador_cache') || 'null');
-    if (cached && (Date.now() - cached.ts) < 3600000) {
+    if (cached && cached.day === todayStr && cached.data?.source === 'mindicador.cl') {
       liveIndicadores = cached.data;
     } else {
-      const r = await fetch('https://mindicador.cl/api');
-      const raw = await r.json();
-      liveIndicadores = { uf: float(raw.uf.valor), usd: float(raw.dolar.valor), cop: 4.3052, date: (raw.uf.fecha || '').slice(0, 10), source: 'mindicador.cl' };
-      localStorage.setItem('vi_mindicador_cache', JSON.stringify({ ts: Date.now(), data: liveIndicadores }));
+      const [rMind, rCop] = await Promise.all([
+        fetch('https://mindicador.cl/api'),
+        fetch('https://open.er-api.com/v6/latest/USD').catch(() => null),
+      ]);
+      const raw = await rMind.json();
+      let copRate = 4.3052;
+      if (rCop && rCop.ok) {
+        const copJson = await rCop.json();
+        if (copJson?.rates?.COP && raw?.dolar?.valor) {
+          copRate = Number((copJson.rates.COP / raw.dolar.valor).toFixed(4));
+        }
+      }
+      liveIndicadores = {
+        uf: Number(raw.uf.valor),
+        usd: Number(raw.dolar.valor),
+        cop: copRate,
+        date: (raw.uf.fecha || todayStr).slice(0, 10),
+        source: 'mindicador.cl',
+      };
+      localStorage.setItem('vi_mindicador_cache', JSON.stringify({ day: todayStr, data: liveIndicadores }));
     }
-  } catch { /* keep fallback */ }
-  const indMeta = document.getElementById('ind-meta');
-  if (indMeta) indMeta.textContent = `Fuente: ${liveIndicadores.source} (${liveIndicadores.date || 'hoy'})`;
+  } catch { /* keep referencial fallback */ }
+  updateIndMetaLabel();
 
   const toggleManual = document.getElementById('toggle-manual-rates');
   if (toggleManual) {
@@ -866,9 +905,23 @@ async function init() {
       fixed_costs: { software_annual: 5952000, software_projects: 10, structure_annual: 91011432.68, structure_projects: 10, class_override: null },
     };
     bindBudgetToForm();
+    updateIndMetaLabel();
     updateChapterLocks();
     goToStep(1);
-    recalc();
+    lastHeroVal = 0;
+    document.getElementById('live-cockpit').innerHTML = `
+      <div class="hero-kpi">
+        <div class="micro">Inversión Total del Programa</div>
+        <div class="hero-value mono" id="hero-odometer">0,00 UF</div>
+        <div class="hero-eq mono">$0 CLP · US$0.00</div>
+      </div>
+      <div class="kpi-mini-grid">
+        <div class="kpi-mini"><div class="micro">Por Participante</div><div class="kpi-mini-val mono">—</div></div>
+        <div class="kpi-mini internal-only"><div class="micro">Margen Utilidad</div><div class="kpi-mini-val serif-italic" style="color:var(--accent);font-size:18px;">—</div></div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);padding:8px 0;">Completa <strong>01 Encuadre</strong> y agrega ítems para calcular.</div>
+    `;
+    renderDealHealth({ margen_utilidad: { pct_precio_venta: 0 } });
     showToast('Completa 01 Encuadre para desbloquear los capítulos');
   };
   document.getElementById('btn-wizard').addEventListener('click', startNewGated);

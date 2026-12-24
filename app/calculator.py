@@ -176,3 +176,74 @@ def calculate_budget(budget: Dict[str, Any]) -> Dict[str, Any]:
             "pct_precio_venta": round(margen_pct_venta, 2),
         },
     }
+
+
+def evaluate_uf_freshness(uf_date_str: str, is_projected: bool = False) -> Dict[str, Any]:
+    from datetime import datetime, date
+    from zoneinfo import ZoneInfo
+
+    if is_projected:
+        return {"status": "projected", "age_days": 0, "blocked": False, "message": "UF proyectada explícitamente"}
+    if not uf_date_str:
+        return {"status": "unknown", "age_days": 0, "blocked": False, "message": "Fecha UF no especificada"}
+    tz = ZoneInfo("America/Santiago")
+    today_scl = datetime.now(tz).date()
+    try:
+        uf_date = date.fromisoformat(uf_date_str[:10])
+    except ValueError:
+        return {"status": "unknown", "age_days": 0, "blocked": False, "message": "Formato de fecha UF inválido"}
+    age_days = (today_scl - uf_date).days
+    if age_days > 3:
+        return {
+            "status": "blocked",
+            "age_days": age_days,
+            "blocked": True,
+            "message": f"Valor UF desactualizado ({age_days} días en America/Santiago). Actualiza la UF del día o márcala como UF proyectada.",
+        }
+    if age_days >= 1:
+        return {"status": "stale", "age_days": age_days, "blocked": False, "message": f"UF de hace {age_days} día(s)"}
+    return {"status": "fresh", "age_days": 0, "blocked": False, "message": "UF al día (America/Santiago)"}
+
+
+def check_commission_deviations(budget: Dict[str, Any]) -> Dict[str, Any]:
+    comm = budget.get("commissions", {})
+    com_pct = round(float(comm.get("comunicaciones", 0.02)) * 100.0, 4)
+    dg_pct = round(float(comm.get("diseno_grafico", 0.015)) * 100.0, 4)
+    diffs = []
+    if abs(com_pct - 2.0) > 1e-4:
+        diffs.append(f"Comunicaciones: {str(com_pct).replace('.', ',')}% (vigente: 2,00%)")
+    if abs(dg_pct - 1.5) > 1e-4:
+        diffs.append(f"Diseño Gráfico: {str(dg_pct).replace('.', ',')}% (vigente: 1,50%)")
+    return {
+        "has_deviation": len(diffs) > 0,
+        "title": "Comisiones distintas a las reglas vigentes" if diffs else "",
+        "details": diffs,
+    }
+
+
+def simulate_budget_adjustments(budget: Dict[str, Any]) -> Dict[str, Any]:
+    calc = calculate_budget(budget)
+    total_hours = float(calc.get("total_hours", 0.0))
+    suggestions = []
+    if total_hours > 1.0:
+        max_cut = round(min(total_hours * 0.2, total_hours - 1.0), 1)
+        if max_cut >= 0.5:
+            suggestions.append(f"Reducir hasta {str(max_cut).replace('.', ',')} horas de facilitación (sobre {str(total_hours).replace('.', ',')} h totales)")
+    # Only suggest moving to online for sessions that are NOT already online
+    presencial_items = [
+        it for it in budget.get("facilitators", [])
+        if "online" not in str(it.get("name", "")).lower()
+        and str(it.get("code", "")) not in ("FAC01", "FAC03", "FAC07", "FAC08", "FAC12", "FAC14", "FAC29")
+    ]
+    if presencial_items:
+        suggestions.append(f"Pasar a modalidad online {len(presencial_items)} ítem(s) presencial(es) para ahorrar traslados/tarifa")
+    return {"total_hours": total_hours, "suggestions": suggestions}
+
+
+def format_real_cost_variance(budget: Dict[str, Any], calc: Dict[str, Any] | None = None) -> Dict[str, Any]:
+    real_costs = budget.get("real_costs_clp")
+    if real_costs is None or float(real_costs) <= 0:
+        return {"has_real_costs": False, "label": "Sin costos reales registrados", "variance_clp": None}
+    c = calc or calculate_budget(budget)
+    diff = float(real_costs) - float(c["variables"]["clp"])
+    return {"has_real_costs": True, "label": f"${round(diff):,}".replace(",", "."), "variance_clp": round(diff, 2)}

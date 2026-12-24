@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
-from app.calculator import calculate_budget
+from app.calculator import calculate_budget, check_commission_deviations
 from app.db import (
     create_budget,
     delete_budget,
@@ -25,20 +25,41 @@ from app.db import (
     update_master_catalogs,
 )
 
-app = FastAPI(title="Valorizador Inspiratoria", version="1.0.0")
+app = FastAPI(
+    title="Valorizador Inspiratoria",
+    version="1.0.0",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = BASE_DIR / "static"
 
 
 @app.middleware("http")
-async def add_no_cache_headers(request: Request, call_next):
+async def add_no_cache_and_auth(request: Request, call_next):
+    path = request.url.path
+    expected = os.environ.get("APP_ACCESS_CODE", "").strip()
+    if expected and (path.startswith("/api/") or path == "/openapi.json"):
+        public_paths = ("/api/health", "/api/auth/status", "/api/auth/verify")
+        if path not in public_paths and not path.startswith("/api/public/"):
+            code = request.headers.get("X-Access-Code") or request.cookies.get("vi_access_code") or ""
+            if code != expected:
+                from fastapi.responses import JSONResponse
+                return JSONResponse(status_code=401, content={"detail": "No autorizado"})
+
     response = await call_next(request)
-    if request.url.path == "/" or request.url.path.startswith("/static/"):
+    if path == "/" or path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     return response
+
+
+@app.get("/openapi.json")
+def custom_openapi():
+    return app.openapi()
 
 
 @app.on_event("startup")
@@ -138,6 +159,10 @@ def api_get_budget(budget_id: int):
 
 @app.put("/api/budgets/{budget_id}")
 def api_update_budget(budget_id: int, payload: Dict[str, Any]):
+    if payload.get("status") in ("Enviada al cliente", "sent"):
+        dev = check_commission_deviations(payload)
+        if dev["has_deviation"] and not str(payload.get("commission_override_reason", "")).strip():
+            raise HTTPException(status_code=422, detail="Comisiones distintas a las reglas vigentes: se requiere motivo obligatorio (commission_override_reason)")
     updated = update_budget(budget_id, payload)
     if not updated:
         raise HTTPException(status_code=404, detail="Presupuesto no encontrado")

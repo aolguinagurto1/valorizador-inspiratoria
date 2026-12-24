@@ -106,3 +106,51 @@ def get_academia_liderazgo_2027_template() -> Dict[str, Any]:
             "class_override": None,
         },
     }
+
+
+def get_saesa_arquitectos_template() -> Dict[str, Any]:
+    return {
+        "name": "Saesa | Arquitectos de Aprendizaje",
+        "client": "Saesa",
+        "participants": 20,
+        "months": 2,
+        "markup": 0.61,
+        "margin_mode": "markup",
+        "reserve_rate": 0.10,
+        "payment_milestones": 2,
+        "clp_inflation_pct": 0.0,
+        "execution_year": 2027,
+        "bh_gross_up": False,
+        "tax_regime": "exento_otec",
+        "validity_days": 30,
+        "contract_currency": "UF",
+        "billing_milestones": "50% inicio · 50% cierre",
+        "rates": {"uf": 44051.25, "usd": 1040.0, "cop": 4.3052},
+        "commissions": {
+            "sale1_type": "antiguo",
+            "sale1_rate": 0.05,
+            "sale2_rate": 0.0,
+            "project_type": "educativo",
+            "jefe_proyecto": 0.10,
+            "coordinacion": 0.03,
+            "finanzas": 0.03,
+            "comunicaciones": 0.02,
+            "diseno_grafico": 0.015,
+        },
+        "facilitators": [
+            {"code": "FAC01", "name": "Relatoría Online Edu", "uf": 2.5, "qty": 14, "tax": "BH_15_25"},
+            {"code": "FAC02", "name": "Presencial Edu", "uf": 3.0, "qty": 4, "tax": "BH_15_25"},
+        ],
+        "audiovisual": [],
+        "materials": [],
+        "reports": [],
+        "travel": [],
+        "catering": [],
+        "fixed_costs": {
+            "software_annual": 5952000.0,
+            "software_projects": 10,
+            "structure_annual": 91011432.68,
+            "structure_projects": 10,
+            "class_override": None,
+        },
+    }

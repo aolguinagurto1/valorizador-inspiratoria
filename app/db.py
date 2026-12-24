@@ -7,7 +7,12 @@ from typing import Any, Dict, List, Optional
 
 from app.calculator import calculate_budget
 from app.catalogs import DEFAULT_MASTER_CATALOGS, get_default_bch_budget
-from app.seed_data import EXTRA_CATALOG_ITEMS, EXTRA_FACILITATORS, get_academia_liderazgo_2027_template
+from app.seed_data import (
+    EXTRA_CATALOG_ITEMS,
+    EXTRA_FACILITATORS,
+    get_academia_liderazgo_2027_template,
+    get_saesa_arquitectos_template,
+)
 
 SCHEMA_NAME = "valorizador_inspiratoria"
 
@@ -178,20 +183,20 @@ def init_db() -> None:
                 conn.execute(uq, (json.dumps(master, ensure_ascii=False), now))
                 conn.commit()
 
-        # Idempotent seed of second 2027 corporate template
-        tpl = get_academia_liderazgo_2027_template()
-        p = _ph()
-        exists_row = conn.execute(f"SELECT id FROM budgets WHERE name = {p}", (tpl["name"],)).fetchone()
-        if not exists_row:
-            now = datetime.now(timezone.utc).isoformat()
-            token = secrets.token_urlsafe(12)
-            iq = (
-                "INSERT INTO budgets (name, client, share_token, data_json, created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s)"
-                if IS_POSTGRES
-                else "INSERT INTO budgets (name, client, share_token, data_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
-            )
-            conn.execute(iq, (tpl["name"], tpl["client"], token, json.dumps(tpl, ensure_ascii=False), now, now))
-            conn.commit()
+        # Idempotent seed of second 2027 corporate template & Saesa
+        for tpl in (get_academia_liderazgo_2027_template(), get_saesa_arquitectos_template()):
+            p = _ph()
+            exists_row = conn.execute(f"SELECT id FROM budgets WHERE name = {p}", (tpl["name"],)).fetchone()
+            if not exists_row:
+                now = datetime.now(timezone.utc).isoformat()
+                token = secrets.token_urlsafe(12)
+                iq = (
+                    "INSERT INTO budgets (name, client, share_token, data_json, created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s)"
+                    if IS_POSTGRES
+                    else "INSERT INTO budgets (name, client, share_token, data_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+                )
+                conn.execute(iq, (tpl["name"], tpl["client"], token, json.dumps(tpl, ensure_ascii=False), now, now))
+                conn.commit()
     finally:
         conn.close()
 
